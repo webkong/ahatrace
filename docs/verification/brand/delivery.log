@@ -1,5 +1,0 @@
-
-> ahatrace@1.0.0 test:delivery
-> node scripts/verify-deliverables.mjs
-
-五份离线材料冷启动与参数操作通过；收据：docs/verification/deliverables.json

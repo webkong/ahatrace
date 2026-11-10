@@ -1,27 +1,57 @@
-# 贡献指南
+# Contributing / 贡献指南
 
-欢迎贡献可复核的机制讲解、迁移题、实验模型和图谱适配。开发规则以根目录 `AGENTS.md` 为唯一依据，内容格式见 `docs/USAGE.md`。
+Contributions to source-backed explanations, transfer questions, experiment models, importers, and documentation are welcome. Issues and pull requests may be written in English or Chinese. Follow [AGENTS.md](AGENTS.md) for project rules and [the architecture](docs/ARCHITECTURE.md) for module boundaries.
 
-## 知识点贡献
+## Local setup
 
-优先提交一份小而完整的材料：目标、来源、机制、误区、前置、一个新情景题，适合时绑定已有实验。说明哪些是来源事实、作者推断和模型假设。不要附带真实密钥、个人便签或无关私有源文件。
-
-从 `examples/payment-retry.ahatrace.json` 或 `examples/cache-project.ahatrace.json` 开始。运行 CLI validate，查看完整流程，导出 HTML 并断网打开。内容审核与工程测试分别记录，不能用“测试通过”代替主题审核。
-
-## 代码贡献
+Use Node.js 22.12+ and npm:
 
 ```bash
 npm ci
-npm run build
-npm run dev
+npm run check
+npm run test:skill
+npm run test:cli
 ```
 
-新增模型先定义参数和不变量；新增适配器保留身份映射，损坏输入显式失败。保持 `core`、`node` 和浏览器边界。
+For reader changes, install Chromium and run the browser suite:
 
-Skill 源文件仅维护在 `skills/ahatrace`；当前 Agent 拥有推理与写作，纯核心拥有计算与数据规则，CLI 不重复实现规则。默认使用链路不得依赖 HTML 构建、常驻网页或额外模型配置。
+```bash
+npx playwright install chromium
+npm run test:e2e
+npm run test:e2e:production
+npm run demo:export
+npm run test:delivery
+```
 
-交付前运行 `npm run check`、`npm run test:skill` 和 `npm run test:e2e`。修改来源、契约或阅读器时按使用指南再生成相应数据、Schema 和离线演示。
+Run `npm run format:check` before submitting. [Testing and CI](docs/VERIFICATION.md) explains output locations and coverage. Tests must not modify documentation screenshots or require real model credentials.
 
-## 问题报告
+## Propose a change
 
-请描述输入格式、复现步骤、期望与实际结果、浏览器/Node 版本，以及能够公开的最小样例。内容错误请标明具体题目或结论、依据与修正建议；不要仅贴含有私有信息的完整 HTML。
+Open an issue for a substantial new mechanism, dependency, or interface change so its scope can be discussed. Small fixes may go directly to a pull request. Describe the concrete problem, expected behavior, and relevant validation. Include a minimal public reproduction for defects; distinguish content corrections from software failures.
+
+Keep each pull request focused. Preserve the default conversation/Markdown/JSON workflow without an HTML build or separate model account. Put data rules and deterministic calculations in `src/core`, filesystem and model adapters in `src/node`, and reader interactions in the browser modules.
+
+When a change affects:
+
+| Area                  | Validation                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------- |
+| Core or Node behavior | `npm run check`, then relevant CLI/Skill flows                                     |
+| Skill or installer    | `npm run test:skill`                                                               |
+| Reader or HTML export | Both browser suites, generated demo export, and offline delivery tests             |
+| Data contract         | Regenerate `docs/ahatrace.schema.json` with `npm run schema:generate`              |
+| Teaching sources      | Regenerate fixtures with `npm run demo:generate`, review source hashes and content |
+| Documentation         | Check relative links and keep the two README entry points consistent               |
+
+Generated builds, HTML demos, logs, receipts, archives, and personal material are ignored. Do not add them to a pull request. Keep only curated documentation screenshots; update them deliberately when the interface changes.
+
+## 贡献知识点
+
+从 `examples/payment-retry.ahatrace.json` 或 `examples/cache-project.ahatrace.json` 开始，提交一份小而完整的材料：目标、来源、机制、误区、前置条件、迁移题，适合时绑定已有实验。明确区分来源事实、作者推断与模型假设；内容格式见[使用与创作指南](docs/USAGE.md)。
+
+运行 CLI validate，核对来源，检查完整学习流程，必要时导出 HTML 并断网测试。结构校验和工程测试不能代替主题内容审核。新增实验应先说明参数、不变量和模型边界；导入器应保留身份映射并明确拒绝损坏输入。
+
+## Community and reporting
+
+Follow the [code of conduct](CODE_OF_CONDUCT.md). Do not attach proprietary projects, credentials, or personal notes to public reports. Report vulnerabilities according to [SECURITY.md](SECURITY.md).
+
+Contributions are provided under the project's [MIT license](LICENSE).

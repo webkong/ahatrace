@@ -8,10 +8,10 @@ src/node      本地扫描、文件原子输出、可选模型接口、CLI
 src/features  地图、导览、知识点、来源、实验、题目与通用界面
 src/app       功能组合、导入/导出、主题、项目与本地进度状态
 src/content   内置知识点内容
-examples      教学源文件、文档、JSON 快照、直接可打开的 HTML
+examples      教学源文件、文档与 JSON 输入快照
 scripts       样例、Schema 和单文件交付生成
 tests         核心/Node 测试及浏览器验收
-docs          产品、架构、使用、验证和截图
+docs          架构、使用、测试方法和精选截图
 skills/ahatrace 当前 Agent 工作流、创作参考与跨目录命令启动器
 ```
 
@@ -134,4 +134,6 @@ JS/TS 处理相对 `import`、顶层命名 function/class/interface。同一文�
 
 `test:skill` 在独立且含空格/中文的目录复制最小运行时，通过临时安装的完整 Skill 调用；禁止 TCP/fetch，清除额外模型配置，开始时没有任何构建/HTML。完成默认闭环后才加入阅读器源码，通过实际 build-html 入口构建并验证可选 HTML；另验复制 Skill 后通过 AHATRACE_ROOT 指定运行时。它验证命令与数据边界，不证明所有 Agent 的自动发现或自由生成质量。
 
-品牌标识、旧环境变量和浏览器存储的兼容约定见 [品牌与迁移](BRAND.md)。材料契约版本保持为 1，新导出模板的数据容器为 `ahatrace-data`。
+旧材料、环境变量和浏览器存储的兼容约定见 [使用指南](USAGE.md)。材料契约版本保持为 1，新导出模板的数据容器为 `ahatrace-data`。
+
+构建输出为 `dist/`、`dist-portable/`，可携带演示生成到 `dist-examples/`。测试收据位于 `.local/verification/`，Playwright 截图与 trace 位于其测试输出目录；这些目录均不提交。

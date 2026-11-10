@@ -4,8 +4,11 @@
 
 ## 产品与技术
 
-- 正式品牌为 AhaTrace（知因），标识为 `ahatrace`，标语为“读懂项目，知其所以然。”；“万星项目”仅为内部代号，无需移动工作目录。
-- 新命令、Skill、文件和环境变量使用新品牌；原生材料保持 `schemaVersion: 1`，旧 JSON 可直接读取。旧浏览器学习记录和主题提供读取兼容，历史验收快照保留原名；不将旧证据描述为新品牌验收。
+- 正式品牌为 AhaTrace（知因），标识为 `ahatrace`，标语为“读懂项目，知其所以然。”。
+- 新命令、Skill、文件和环境变量使用新品牌；原生材料保持 `schemaVersion: 1`，旧 JSON 可直接读取。旧浏览器学习记录和主题提供读取兼容。
+- 公开仓库保留源码、测试、示例输入、Schema 和维护文档。历史验收快照由 Git 历史保存；不在源码树保留阶段汇报、原始运行日志、备份和一次性交付 ZIP。
+- 测试收据写入 `.local/verification/`，测试截图写入 Playwright 输出目录；五份示例 HTML 按需生成到 `dist-examples/`。这些产物和构建、缓存均忽略，不提交。展示用的精选截图可保留在 `docs/screenshots/`。
+- README.md 面向英文读者，README.zh-CN.md 面向中文读者；详细中文用法统一维护在 `docs/USAGE.md`，模块边界在 `docs/ARCHITECTURE.md`，测试方法在 `docs/VERIFICATION.md`，避免重复阶段方案。依赖锁文件使用公共 npm registry，不写入开发机路径或私有镜像。
 
 - 产品入口：Skill 驱动当前 Agent 分析项目/文档、讲解与实验；默认在对话中交付结果或保存 Markdown/JSON，HTML 仅按需导出。
 - `skills/ahatrace` 是唯一维护的 Skill 源目录，编排当前 Agent，不默认调用额外模型接口、启动网页或构建 HTML。安装入口链接完整 Skill 目录；命令必须从任意目标项目目录正确解析运行时和输入/输出路径。

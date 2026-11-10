@@ -1,6 +1,6 @@
 # 使用与创作指南
 
-AhaTrace（知因）以 Skill 为主入口。旧版升级与记录兼容说明见 [品牌与迁移](BRAND.md)。
+AhaTrace（知因）以 Skill 为主入口。本文集中说明安装、命令、材料创作和旧版兼容。
 
 ## 1. 开始使用
 
@@ -24,7 +24,7 @@ npm run skill:install
 
 Skill 的脚本位于 `skills/ahatrace/scripts/ahatrace.mjs`。使用其绝对路径，从待分析项目目录运行；即使目标路径含中文、空格，也不会把输入解析到知因仓库。`doctor` 显示运行时位置；复制安装 Skill 时可用 `AHATRACE_ROOT` 显式指向完整项目。技能文件本身不是独立运行时，不支持只复制一个 SKILL.md 使用。
 
-仅想体验展示效果，可以直接打开 `examples/ahatrace-demo.html`。修改阅读器时，在项目根目录执行 `npm run build`、`npm run dev -- --port 4173`，再打开 `http://127.0.0.1:4173/`。构建仅为阅读器和 HTML 导出准备资源。
+仅想体验展示效果，先执行 `npm run build` 和 `npm run demo:export`，再打开生成的 `dist-examples/ahatrace-demo.html`。修改阅读器时，在项目根目录执行 `npm run build`、`npm run dev -- --port 4173`，再打开 `http://127.0.0.1:4173/`。构建仅为阅读器和 HTML 导出准备资源。
 
 ### 界面操作
 
@@ -262,9 +262,9 @@ npm run test:delivery         # 分别验收最终 HTML，更新 hash 与离线�
 npm run format:check
 ```
 
-`test:e2e` 验证开发服务；`test:e2e:production` 验证生产预览，运行前需先构建且保持 4187 端口空闲。`test:cli` 使用独立临时目录，验证结束后清理，收据保存在 `docs/verification/cli-smoke.json`。
+`test:e2e` 验证开发服务；`test:e2e:production` 验证生产预览，运行前需先构建且保持 4187 端口空闲。`test:cli` 使用独立临时目录，验证结束后清理，收据保存在 `.local/verification/cli-smoke.json`。
 
-`dist` 可由普通静态服务器托管，`examples/*.html` 可以直接发文件。正式部署由使用者配置；本轮没有公开发布。不要把 `.env.local`、`.local`、私有项目材料或测试私有输入作为公共静态资源部署。
+`dist` 可由普通静态服务器托管，`dist-examples/*.html` 可以直接发文件。正式部署由使用者配置。不要把 `.env.local`、`.local`、私有项目材料或测试私有输入作为公共静态资源部署。
 
 ## 9. 常见问题
 
@@ -283,3 +283,15 @@ npm run format:check
 | 本地 HTML 不保存进度       | 浏览器可能禁止 file 协议存储，不影响核心操作；可改用静态服务器        |
 | 浏览器测试提示无 Chromium  | 执行 `npx playwright install chromium`                                |
 | 4173 端口占用              | 换端口启动；跑端到端前确保 4173 上是本项目服务                        |
+
+## 9. 兼容旧版材料与配置
+
+旧 `$wanxing` 调用改用 `$ahatrace`。新安装器只管理 `ahatrace` 目录；如需移除旧入口，先确认 `wanxing` 是本项目的托管符号链接，只移除该链接，保留其他来源的技能。
+
+旧 `.wanxing/` 目录和 `*.wanxing.json` 材料无需转换，原生契约仍为 `schemaVersion: 1`，CLI 按 JSON 内容识别，不按文件名判断。可以继续使用旧路径，工具不会批量重命名其他项目的文件。
+
+优先使用 `AHATRACE_ROOT`、`AHATRACE_BASE_URL`、`AHATRACE_MODEL`、`AHATRACE_API_KEY`；对应的 `WANXING_*` 保留为读取别名，每个新变量存在时优先使用新值。运行时变量必须指向当前完整 AhaTrace 项目。默认 Skill 无需独立模型配置。
+
+同一浏览器来源、相同材料身份下，阅读器优先读取 `ahatrace:*` 记录，缺失时读取 `wanxing:*`，后续保存到新键。清除记录或修改主题后新值优先，旧键不删除。换端口、跨域或重命名本地 HTML 路径后的存储不保证迁移。
+
+旧导出的 HTML 自带运行时代码，可以继续打开。新导出使用 `ahatrace-data` 容器，请使用当前构建模板重新生成。

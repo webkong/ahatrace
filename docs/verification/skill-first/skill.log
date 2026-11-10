@@ -1,5 +1,0 @@
-
-> wanxing@1.0.0 test:skill
-> node scripts/verify-skill.mjs
-
-28 条跨目录 Skill 安装/调用命令与产物检查通过；收据：docs/verification/skill-smoke.json

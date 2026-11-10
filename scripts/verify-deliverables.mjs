@@ -10,7 +10,7 @@ const browser = await chromium.launch();
 const receipts = [];
 try {
   for (const name of ['ahatrace-demo', 'singleflight', 'retry', 'ttl', 'payment-retry']) {
-    const file = path.resolve('examples', `${name}.html`);
+    const file = path.resolve('dist-examples', `${name}.html`);
     const content = await readFile(file);
     const context = await browser.newContext({ offline: true, serviceWorkers: 'block' });
     const outbound = [],
@@ -45,7 +45,7 @@ try {
     assert.deepEqual(outbound, []);
     assert.deepEqual(errors, []);
     receipts.push({
-      file: `examples/${name}.html`,
+      file: `dist-examples/${name}.html`,
       bytes: content.length,
       sha256: createHash('sha256').update(content).digest('hex'),
       coldStart: true,
@@ -58,9 +58,9 @@ try {
     });
     await context.close();
   }
-  await mkdir('docs/verification', { recursive: true });
+  await mkdir('.local/verification', { recursive: true });
   await writeFile(
-    'docs/verification/deliverables.json',
+    '.local/verification/deliverables.json',
     JSON.stringify(
       {
         checkedAt: new Date().toISOString(),
@@ -71,7 +71,7 @@ try {
       2,
     ) + '\n',
   );
-  console.log(`五份离线材料冷启动与参数操作通过；收据：docs/verification/deliverables.json`);
+  console.log(`五份离线材料冷启动与参数操作通过；收据：.local/verification/deliverables.json`);
 } finally {
   await browser.close();
 }

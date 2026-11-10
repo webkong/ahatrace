@@ -307,9 +307,9 @@ try {
     if (error.code !== 'ENOENT') throw error;
   }
   assert.equal(networkAttempts, '');
-  await mkdir(path.join(root, 'docs/verification'), { recursive: true });
+  await mkdir(path.join(root, '.local/verification'), { recursive: true });
   await writeFile(
-    path.join(root, 'docs/verification/skill-smoke.json'),
+    path.join(root, '.local/verification/skill-smoke.json'),
     JSON.stringify(
       {
         checkedAt: new Date().toISOString(),
@@ -326,7 +326,7 @@ try {
     ) + '\n',
   );
   console.log(
-    `${steps.length} 条跨目录 Skill 安装/调用命令与产物检查通过；收据：docs/verification/skill-smoke.json`,
+    `${steps.length} 条跨目录 Skill 安装/调用命令与产物检查通过；收据：.local/verification/skill-smoke.json`,
   );
 } finally {
   await rm(directory, { recursive: true, force: true });

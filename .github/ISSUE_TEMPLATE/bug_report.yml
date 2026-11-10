@@ -1,0 +1,48 @@
+name: Bug report / 问题报告
+description: Report a reproducible software or content defect.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Chinese are welcome. Use a minimal public or synthetic example.
+        Do not attach credentials, proprietary source, or personal learning notes.
+        For vulnerabilities, follow SECURITY.md instead of posting exploit details here.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / 功能范围
+      options:
+        - Skill or installation
+        - Scanner, importer, or CLI
+        - Explanation or experiment content
+        - HTML reader or export
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Version and environment / 版本与环境
+      description: Commit or version, OS, Node.js version, agent host, and browser if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction / 复现步骤
+      description: Include exact commands and a minimal shareable input; for content errors, cite the claim and source.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior / 预期行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior / 实际行为
+      description: Include relevant error output with secrets and local personal paths removed.
+    validations:
+      required: true

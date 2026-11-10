@@ -1,5 +1,0 @@
-
-> ahatrace@1.0.0 test:cli
-> node scripts/verify-cli.mjs
-
-17 条 CLI 命令与输出内容检查通过；收据：docs/verification/cli-smoke.json

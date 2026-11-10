@@ -1,0 +1,14 @@
+# Changelog
+
+## Unreleased
+
+Initial public source preparation for AhaTrace（知因）:
+
+- Skill-first project understanding with source references and host-authored explanations.
+- Local scanning, Understand-Anything / Graphify JSON import, scoped context, and lesson validation.
+- Repeatable singleflight, retry/idempotency, and TTL jitter experiments.
+- Markdown/JSON delivery and optional self-contained HTML export.
+- English and Chinese entry documentation, contribution and security guides, and MIT licensing.
+- GitHub CI for Node.js checks, cross-directory Skill use, browser flows, and offline HTML delivery.
+
+This file tracks source changes; it does not imply that a GitHub release has been published.

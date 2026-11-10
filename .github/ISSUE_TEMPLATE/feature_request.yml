@@ -1,0 +1,22 @@
+name: Feature request / 功能建议
+description: Propose a concrete user task or improvement.
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: User task / 用户任务
+      description: What are you trying to understand or teach, and where does the current workflow fail?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior / 建议行为
+      description: Give a concrete input/output example and describe alternatives you considered.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sources and model boundaries / 来源与边界
+      description: For new concepts or experiments, provide public sources, assumptions, and an example transfer question.

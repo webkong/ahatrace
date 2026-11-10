@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import type { Project } from '../../src/core/project';
@@ -307,8 +307,7 @@ test('导出 HTML 在全新离线上下文、禁用缓存、拦截外网后仍�
     await expect(offline.locator('.quiz-feedback')).toContainText('判断正确');
     expect(outbound).toEqual([]);
     expect(errors).toEqual([]);
-    await mkdir('docs/screenshots', { recursive: true });
-    await offline.screenshot({ path: 'docs/screenshots/offline-lab.png', fullPage: true });
+    await offline.screenshot({ path: testInfo.outputPath('offline-lab.png'), fullPage: true });
     // 二次导出必须清空已渲染的 DOM，避免把刚查看的源文件或个人便签一起序列化。
     const privateProject = structuredClone(documentFixture);
     privateProject.sources[0].content += '\nPRIVATE-SOURCE-CONTENT-518';
@@ -358,7 +357,7 @@ test('导出 HTML 在全新离线上下文、禁用缓存、拦截外网后仍�
 });
 
 for (const width of [375, 768, 1440])
-  test(`宽度 ${width} 下页面不向外溢出，键盘可操作`, async ({ page }) => {
+  test(`宽度 ${width} 下页面不向外溢出，键盘可操作`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 1050 });
     await page.goto('/');
     await expect(page.getByRole('heading', { name: '看见知识，如何运转。' })).toBeVisible();
@@ -368,8 +367,7 @@ for (const width of [375, 768, 1440])
     }));
     expect(dimensions.page).toBeLessThanOrEqual(dimensions.viewport);
     if (width === 1440) {
-      await mkdir('docs/screenshots', { recursive: true });
-      await page.screenshot({ path: 'docs/screenshots/project-map.png', fullPage: true });
+      await page.screenshot({ path: testInfo.outputPath('project-map.png'), fullPage: true });
     }
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: '跳转到主要内容' })).toBeFocused();

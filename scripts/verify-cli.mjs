@@ -215,9 +215,9 @@ try {
       server.close((error) => (error ? reject(error) : resolve())),
     );
   }
-  await mkdir('docs/verification', { recursive: true });
+  await mkdir('.local/verification', { recursive: true });
   await writeFile(
-    'docs/verification/cli-smoke.json',
+    '.local/verification/cli-smoke.json',
     JSON.stringify(
       {
         checkedAt: new Date().toISOString(),
@@ -231,7 +231,7 @@ try {
     ) + '\n',
   );
   console.log(
-    `${steps.length} 条 CLI 命令与输出内容检查通过；收据：docs/verification/cli-smoke.json`,
+    `${steps.length} 条 CLI 命令与输出内容检查通过；收据：.local/verification/cli-smoke.json`,
   );
 } finally {
   await rm(taskDirectory, { recursive: true, force: true });

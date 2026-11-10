@@ -1,12 +1,16 @@
 node_modules/
 dist/
 dist-portable/
+dist-examples/
 playwright-report/
 test-results/
 test-results-production/
 .local/
 .env
+.env.*
+!.env.example
 *.local
+*.log
 .DS_Store
 public/portable.html
 deliverables/

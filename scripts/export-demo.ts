@@ -15,12 +15,12 @@ for (const [file, scope] of [
   ['ttl', { kind: 'concept', id: 'ttl' }],
 ] as const) {
   await writeAtomic(
-    `examples/${file}.html`,
+    `dist-examples/${file}.html`,
     embedProject(template, scopeProject(cache, scope, true)),
   );
 }
 const payment = importProject(
   parseProjectJSON(await readFile('examples/payment-retry.ahatrace.json', 'utf8')),
 );
-await writeAtomic('examples/payment-retry.html', embedProject(template, payment));
-console.log('已导出完整案例、三个知识点及纯文档案例，共 5 份离线 HTML。');
+await writeAtomic('dist-examples/payment-retry.html', embedProject(template, payment));
+console.log('已导出完整案例、三个知识点及纯文档案例，共 5 份离线 HTML，位于 dist-examples/。');
