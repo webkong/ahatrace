@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import ts from 'typescript';
 import { validateProject, type Project } from '../core/project';
+import { buildReadingPlan } from '../core/reading-plan';
+import type { SourceRef } from '../core/evidence';
 
 const ignored = new Set([
   'node_modules',
@@ -67,9 +69,10 @@ export async function scanRepository(
       id: `s:${index}`,
       path: path.relative(root, full).split(path.sep).join('/'),
       content,
-      hash: createHash('sha256').update(content).digest('hex'),
+      hash: createHash('sha256').update(buffer).digest('hex'),
       language: path.extname(full).slice(1),
       startLine: 1,
+      hashScope: 'file',
     });
   }
   if (!sources.length)
@@ -93,12 +96,20 @@ export async function scanRepository(
     kind: string,
     sourceId: string,
     evidence: 'extracted' | 'inferred' = 'extracted',
+    ref?: SourceRef,
   ) => {
-    if (
-      !nodes.some((n) => n.id === target) ||
-      edges.some((e) => e.source === source && e.target === target && e.kind === kind)
-    )
+    if (!nodes.some((n) => n.id === target)) return;
+    const existing = edges.find(
+      (e) => e.source === source && e.target === target && e.kind === kind,
+    );
+    if (existing) {
+      if (
+        ref &&
+        !existing.sourceRefs?.some((r) => r.line === ref.line && r.endLine === ref.endLine)
+      )
+        existing.sourceRefs = [...(existing.sourceRefs ?? []), ref].slice(0, 40);
       return;
+    }
     edges.push({
       id: `e:${edges.length}`,
       source,
@@ -106,6 +117,7 @@ export async function scanRepository(
       kind,
       evidence,
       sourceIds: [sourceId],
+      ...(ref ? { sourceRefs: [ref] } : {}),
       explanation:
         evidence === 'extracted'
           ? '从语法或显式导入提取的静态关系，未经运行验证。'
@@ -134,10 +146,15 @@ export async function scanRepository(
     const imports = new Map<string, { targetPath: string; imported: string }>();
     moduleTargets.set(s.id, imports);
     for (const statement of ast.statements) {
+      const ref = {
+        sourceId: s.id,
+        line: ast.getLineAndCharacterOfPosition(statement.getStart()).line + 1,
+        endLine: ast.getLineAndCharacterOfPosition(statement.getEnd()).line + 1,
+      };
       if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
         const target = resolveImport(s.path, statement.moduleSpecifier.text);
         if (target) {
-          addEdge(`file:${s.path}`, `file:${target}`, 'imports', s.id);
+          addEdge(`file:${s.path}`, `file:${target}`, 'imports', s.id, 'extracted', ref);
           const clause = statement.importClause;
           if (clause?.name)
             imports.set(clause.name.text, { targetPath: target, imported: 'default' });
@@ -178,6 +195,7 @@ export async function scanRepository(
           layer: '符号',
           summary: `${comment || '静态声明'} · ${s.path}:${firstLine}`,
           sourceIds: [s.id],
+          sourceRefs: [ref],
           conceptIds: [],
         };
         const existing = nodes.find((node) => node.id === nodeId);
@@ -188,7 +206,7 @@ export async function scanRepository(
         )
           Object.assign(existing, declaration);
         symbols.set(`${s.path}:${name}`, nodeId);
-        addEdge(`file:${s.path}`, nodeId, 'contains', s.id);
+        addEdge(`file:${s.path}`, nodeId, 'contains', s.id, 'extracted', ref);
       }
     }
   }
@@ -205,7 +223,12 @@ export async function scanRepository(
         const target = imported
           ? symbols.get(`${imported.targetPath}:${imported.imported}`)
           : symbols.get(`${s.path}:${name}`);
-        if (target) addEdge(active, target, 'calls', s.id, 'inferred');
+        if (target)
+          addEdge(active, target, 'calls', s.id, 'inferred', {
+            sourceId: s.id,
+            line: ast.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+            endLine: ast.getLineAndCharacterOfPosition(node.getEnd()).line + 1,
+          });
       }
       ts.forEachChild(node, (child) => walkCalls(child, active));
     };
@@ -235,7 +258,7 @@ export async function scanRepository(
   warnings.push(
     '关系来自静态语法和名称解析；不执行项目代码，不保证覆盖动态调用、框架注入和全部语言。',
   );
-  return validateProject({
+  const project = validateProject({
     schemaVersion: 1,
     id: createHash('sha256')
       .update(sources.map((s) => s.hash).join(''))
@@ -250,10 +273,9 @@ export async function scanRepository(
     edges,
     sources,
     concepts: [],
-    tour: nodes
-      .filter((n) => n.kind === 'file')
-      .slice(0, 8)
-      .map((n, i) => ({ id: `t:${i}`, title: n.label, description: n.summary, nodeIds: [n.id] })),
+    tour: [],
     warnings,
   });
+  project.tour = buildReadingPlan(project).steps;
+  return project;
 }

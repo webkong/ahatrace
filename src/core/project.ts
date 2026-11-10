@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { diagramSchema, validateDiagrams } from './diagram-schema';
 import { layoutDiagram } from './diagram-layout';
+import { sourceRefs, diagramSourceRefs, type SourceRef } from './evidence';
 
 const id = z.string().min(1).max(240);
 const text = z.string().min(1).max(12000);
@@ -11,6 +12,9 @@ const sourceSchema = z.object({
   content: z.string().max(80000).default(''),
   hash: z.string().max(100).default(''),
   startLine: z.number().int().positive().default(1),
+  endLine: z.number().int().positive().optional(),
+  hashScope: z.enum(['file', 'excerpt']).optional(),
+  originalPath: z.string().max(1000).optional(),
   url: z
     .string()
     .max(2000)
@@ -46,6 +50,7 @@ const conceptSchema = z.object({
     .max(12),
   experiment: z.enum(experimentKinds).optional(),
   sourceIds: z.array(id).default([]),
+  sourceRefs,
   questions: z.array(questionSchema).max(12).default([]),
 });
 export const projectSchema = z.object({
@@ -67,6 +72,9 @@ export const projectSchema = z.object({
         layer: z.string().max(80),
         summary: z.string().max(12000),
         sourceIds: z.array(id).max(30).default([]),
+        sourceRefs,
+        tags: z.array(z.string().max(200)).max(100).optional(),
+        languageNotes: z.string().max(12000).optional(),
         conceptIds: z.array(id).max(20).default([]),
       }),
     )
@@ -78,8 +86,15 @@ export const projectSchema = z.object({
         source: id,
         target: id,
         kind: z.string().max(80),
-        evidence: z.enum(['extracted', 'inferred']),
+        evidence: z.enum(['extracted', 'inferred', 'ambiguous']),
+        originalId: z.string().max(1000).optional(),
+        originalEvidence: z.string().max(100).optional(),
+        label: z.string().max(2000).optional(),
+        rationale: z.string().max(2000).optional(),
+        weight: z.number().finite().optional(),
+        direction: z.enum(['forward', 'bidirectional', 'undirected']).optional(),
         sourceIds: z.array(id).max(30).default([]),
+        sourceRefs,
         explanation: z.string().max(2000).default(''),
       }),
     )
@@ -94,6 +109,8 @@ export const projectSchema = z.object({
         description: text,
         nodeIds: z.array(id).max(100),
         conceptId: id.optional(),
+        languageLesson: z.string().max(12000).optional(),
+        sourceRefs,
       }),
     )
     .max(100),
@@ -115,6 +132,9 @@ export function validateProject(input: unknown): Project {
         .join('；')}`,
     );
   const p = result.data;
+  for (const source of p.sources)
+    if (source.endLine !== undefined && source.endLine < source.startLine)
+      throw new Error(`来源结束行小于起始行：${source.id}`);
   const unique = (values: string[], kind: string) => {
     if (new Set(values).size !== values.length) throw new Error(`${kind}存在重复 ID`);
   };
@@ -141,18 +161,28 @@ export function validateProject(input: unknown): Project {
     for (const value of ids)
       if (!allowed.has(value)) throw new Error(`${kind}引用不存在：${value}`);
   };
+  const checkRefs = (refs: SourceRef[] | undefined) => {
+    for (const ref of refs ?? []) {
+      check([ref.sourceId], sources, '精确来源');
+      if (ref.endLine !== undefined && ref.endLine < ref.line)
+        throw new Error('来源范围的结束行不能早于起始行');
+    }
+  };
   for (const s of p.sources)
     if (/^(?:[\\/]|[A-Za-z]:)|(?:^|[\\/])\.\.(?:[\\/]|$)/.test(s.path))
       throw new Error('来源路径必须相对于项目，且不能包含上级目录');
   for (const n of p.nodes) {
+    checkRefs(n.sourceRefs);
     check(n.sourceIds, sources, '来源');
     check(n.conceptIds, concepts, '知识点');
   }
   for (const e of p.edges) {
+    checkRefs(e.sourceRefs);
     check([e.source, e.target], nodes, '关系');
     check(e.sourceIds, sources, '关系来源');
   }
   for (const c of p.concepts) {
+    checkRefs(c.sourceRefs);
     check(c.sourceIds, sources, '概念来源');
     check(c.prerequisites, concepts, '前置概念');
     unique(
@@ -174,10 +204,13 @@ export function validateProject(input: unknown): Project {
   };
   p.concepts.forEach((c) => visit(c.id));
   for (const t of p.tour) {
+    checkRefs(t.sourceRefs);
     check(t.nodeIds, nodes, '导览节点');
     if (t.conceptId) check([t.conceptId], concepts, '导览知识点');
   }
   for (const diagram of p.diagrams) {
+    checkRefs(diagramSourceRefs(diagram));
+    for (const n of diagram.nodes) if (n.projectNodeId) check([n.projectNodeId], nodes, '图内对象');
     check(diagram.sourceIds, sources, '图解来源');
     check(diagram.nodeIds, nodes, '图解节点');
     check(diagram.conceptIds, concepts, '图解知识点');

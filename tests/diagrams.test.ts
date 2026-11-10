@@ -130,7 +130,12 @@ describe('图文包交付', () => {
       );
       expect(material.diagrams).toHaveLength(3);
       expect(material.sources.every((s) => !s.content)).toBe(true);
-      expect((await readdir(out)).sort()).toEqual(['diagrams', 'guide.md', 'project.json']);
+      expect((await readdir(out)).sort()).toEqual([
+        'diagrams',
+        'guide.md',
+        'project.json',
+        'verification.json',
+      ]);
       await writeFile(path.join(out, 'keep.txt'), 'USER MATERIAL');
       await expect(writeGuide(project(), out)).rejects.toThrow('已存在');
       expect(await readFile(path.join(out, 'keep.txt'), 'utf8')).toBe('USER MATERIAL');

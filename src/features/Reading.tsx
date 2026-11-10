@@ -11,6 +11,7 @@ import {
 import type { Concept, Project } from '../core/project';
 import { explainNode } from '../core/graph';
 import { Empty } from './ui';
+import { edgeEvidenceLabels } from '../core/evidence';
 export function NodeReader({
   project,
   nodeId,
@@ -61,7 +62,7 @@ export function NodeReader({
               {d.label}
               <small>
                 {level === 'deep' ? `${d.relation} · ` : ''}
-                {d.evidence === 'extracted' ? '静态' : '推断'}
+                {edgeEvidenceLabels[d.evidence]}
               </small>
             </p>
           ))}
@@ -219,6 +220,7 @@ export function GuidedTour({
         </span>
         <h2>{step.title}</h2>
         <p>{step.description}</p>
+        {step.languageLesson && <p className="source-note">关联知识：{step.languageLesson}</p>}
         <div className="tour-node-list">
           {step.nodeIds.map((id) => (
             <button className="content-card" key={id} onClick={() => onNode(id)}>

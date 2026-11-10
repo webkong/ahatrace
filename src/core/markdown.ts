@@ -1,5 +1,6 @@
 import type { Project } from './project';
 import { evidenceLabels, roleLabels } from './diagram-schema';
+import { edgeEvidenceLabels, type SourceRef } from './evidence';
 
 const text = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -12,6 +13,13 @@ function code(value: string, language: string) {
 
 // 输入是经过范围裁剪的材料；是否含源码由调用方显式选择。
 export function renderMarkdown(project: Project, diagramFiles?: Record<string, string>): string {
+  const cite = (refs: SourceRef[] = []) =>
+    refs
+      .map((ref) => {
+        const s = project.sources.find((s) => s.id === ref.sourceId)!;
+        return `${text(s.path)}:${ref.line}${ref.endLine ? `–${ref.endLine}` : ''}`;
+      })
+      .join('；');
   const lines = [
     `# ${text(project.title)}`,
     text(project.description),
@@ -30,33 +38,53 @@ export function renderMarkdown(project: Project, diagramFiles?: Record<string, s
           `**读图结论：${text(diagram.conclusion)}**`,
           text(diagram.explanation),
           `证据类型：${evidenceLabels[diagram.evidence]}。依据：${
+            cite(diagram.sourceRefs) ||
             diagram.sourceIds
               .map((id) => {
                 const source = project.sources.find((s) => s.id === id)!;
                 return `${text(source.path)}:${source.startLine}`;
               })
-              .join('；') || '通用讲解，未关联项目来源'
+              .join('；') ||
+            '通用讲解，未关联项目来源'
           }。`,
         );
+        for (const [i, step] of (diagram.steps ?? []).entries())
+          lines.push(
+            `**${i + 1}. ${text(step.title)}**：${text(step.body)}`,
+            `图中对象：${step.nodeIds.map((id) => text(diagram.nodes.find((n) => n.id === id)!.label)).join('、')}。${step.sourceRefs?.length ? `依据：${cite(step.sourceRefs)}。` : ''}`,
+          );
+        const objects = diagram.nodes.filter((n) => n.sourceRefs?.length || n.projectNodeId);
+        if (objects.length)
+          lines.push(
+            '对象依据：',
+            ...objects.map(
+              (n) => `- **${text(n.label)}**：${cite(n.sourceRefs) || text(n.projectNodeId ?? '')}`,
+            ),
+          );
+        for (const [i, edge] of diagram.edges.entries())
+          if (edge.sourceRefs?.length)
+            lines.push(`关系 ${i + 1}（${text(edge.label)}）依据：${cite(edge.sourceRefs)}。`);
       }
     }
   }
   if (project.tour.length) {
     lines.push('## 阅读路径');
     project.tour.forEach((step, index) =>
-      lines.push(`${index + 1}. **${text(step.title)}**：${text(step.description)}`),
+      lines.push(
+        `${index + 1}. **${text(step.title)}**：${text(step.description)}${step.languageLesson ? `\n\n   关联知识：${text(step.languageLesson)}` : ''}${step.sourceRefs?.length ? `\n\n   依据：${cite(step.sourceRefs)}` : ''}`,
+      ),
     );
   }
   if (project.nodes.length && !diagramFiles) {
     const nodes = ['| 节点 ID | 名称 | 职责 | 来源 ID |', '| --- | --- | --- | --- |'];
     for (const node of project.nodes)
       nodes.push(
-        `| ${cell(node.id)} | ${cell(node.label)} | ${cell(node.summary)} | ${cell(node.sourceIds.join(', '))} |`,
+        `| ${cell(node.id)} | ${cell(node.label)} | ${cell(node.summary)} | ${cell(cite(node.sourceRefs) || node.sourceIds.join(', '))} |`,
       );
     const edges = ['| 起点 | 关系 | 终点 | 证据 |', '| --- | --- | --- | --- |'];
     for (const edge of project.edges)
       edges.push(
-        `| ${cell(edge.source)} | ${cell(edge.kind)} | ${cell(edge.target)} | ${edge.evidence === 'extracted' ? '提取' : '推断'} |`,
+        `| ${cell(edge.source)} | ${cell(edge.kind)} | ${cell(edge.target)} | ${edgeEvidenceLabels[edge.evidence]} |`,
       );
     lines.push('## 项目结构', nodes.join('\n'), '## 静态关系', edges.join('\n'));
   }
@@ -85,6 +113,7 @@ export function renderMarkdown(project: Project, diagramFiles?: Record<string, s
       );
     }
     lines.push(`依据来源 ID：${text(concept.sourceIds.join(', ') || '未提供，需要核实')}`);
+    if (concept.sourceRefs?.length) lines.push(`精确依据：${cite(concept.sourceRefs)}。`);
   }
   if (project.sources.length) {
     if (diagramFiles) lines.push('<details>\n<summary>展开源码索引与内容指纹</summary>\n');

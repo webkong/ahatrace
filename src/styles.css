@@ -2876,3 +2876,31 @@ h1 {
     background: white;
   }
 }
+
+.diagram-inline svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.diagram-inline [data-node] {
+  cursor: pointer;
+}
+.diagram-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.diagram-steps button {
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.diagram-steps button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.diagram-steps p {
+  flex-basis: 100%;
+  line-height: 1.8;
+}

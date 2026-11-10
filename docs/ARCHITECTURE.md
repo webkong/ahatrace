@@ -40,7 +40,8 @@ flowchart LR
   A --> V
   P --> C[分享范围裁剪]
   C --> D[图解布局与 SVG 渲染]
-  D --> M[guide.md + diagrams + JSON]
+  D --> F[finalize 来源与实际字形检查]
+  F --> M[guide.md + diagrams + JSON + verification.json]
   C --> T[兼容文字快照 / 对话]
   C --> H[单文件 HTML / JSON]
 ```
@@ -51,17 +52,17 @@ flowchart LR
 
 `src/core/project.ts` 是契约的权威实现，`docs/ahatrace.schema.json` 是它生成的编辑器辅助格式。
 
-| 实体     | 关键字段与语义                                                                |
-| -------- | ----------------------------------------------------------------------------- |
-| Project  | `schemaVersion: 1`、`id`、标题、描述、版本、创建时间、来源类型                |
-| Source   | 项目内相对路径、语言、正文、SHA256、起始行、可选 HTTP(S) 链接                 |
-| Node     | ID、标签、类型、层、摘要、来源引用、概念引用、可选上游原始 ID                 |
-| Edge     | 起点、终点、关系类型、`extracted/inferred`、来源引用、解释                    |
-| Concept  | 目标、摘要、前置、误区、分段解释、可选实验种类、来源、题目                    |
-| Diagram  | 问题、结论、详解、图类型、证据、来源/知识点引用、语义节点、关系、边界与主链路 |
-| Question | 全项目唯一 ID、题干、2–6 个选项、从 0 开始的正确答案索引、解释                |
-| Tour     | 步骤 ID、标题、说明、节点引用、可选概念引用                                   |
-| Warning  | 本材料的局限、未核验内容、生成/导出说明                                       |
+| 实体     | 关键字段与语义                                                                                |
+| -------- | --------------------------------------------------------------------------------------------- |
+| Project  | `schemaVersion: 1`、`id`、标题、描述、版本、创建时间、来源类型                                |
+| Source   | 相对路径、语言、正文、SHA256、startLine/endLine、hashScope、originalPath、可选 HTTP(S) 链接   |
+| Node     | ID、标签、类型、层、摘要、来源引用、概念引用、可选上游原始 ID、tags/languageNotes、sourceRefs |
+| Edge     | 起点、终点、关系类型、`extracted/inferred/ambiguous`、来源引用、解释                          |
+| Concept  | 目标、摘要、前置、误区、分段解释、可选实验种类、来源、题目                                    |
+| Diagram  | 问题、结论、详解、图类型、证据、来源/知识点引用、语义节点、关系、边界与主链路                 |
+| Question | 全项目唯一 ID、题干、2–6 个选项、从 0 开始的正确答案索引、解释                                |
+| Tour     | 步骤 ID、标题、说明、节点引用、可选概念引用、languageLesson、sourceRefs                       |
+| Warning  | 本材料的局限、未核验内容、生成/导出说明                                                       |
 
 ### 约束
 
@@ -73,7 +74,7 @@ flowchart LR
 
 ### 身份与版本
 
-扫描器以来源内容 hash 组合生成材料 ID；每个文件保留 SHA256。Git revision 可获得时保留，存在未提交改动时增加 `+working-tree`；无 Git 时标记 `unversioned`。这些是快照，没有自动拉取和增量同步。
+扫描器以来源内容 hash 组合生成材料 ID；每个文件保留 SHA256。Git revision 可获得时保留，存在未提交改动时增加 `+working-tree`；无 Git 时标记 `unversioned`。这些是快照，没有自动拉取和增量重建；verify-sources 比较当前文件与快照，给出 current/stale/unverified 及受影响对象。它检查字节与行号，不证明语义。
 
 外部图谱在导入时生成本地 `n:索引` ID，同时在 `originalId` 保留上游 ID。不会合并两个导出图，也不会根据同名标签猜测节点等价。来源绝对路径转换为带索引的展示路径，不自动访问本机对应文件。
 
@@ -99,9 +100,11 @@ JS/TS 处理相对 `import`、顶层命名 function/class/interface。同一文�
 
 `diagram-schema.ts` 拥有结构与引用契约；`diagram-layout.ts` 拥有文字测量、节点/分组几何、端口、带距离与转弯代价的正交路由和关系标签定位；`diagram-svg.ts` 只生成受控 SVG。自由构图 pos/width 由作者按主链路安排；旧 lane/rank 仍可读取。节点语义类型决定颜色与符号，不能靠配色替代关系。标签留在关系附近，空间不足或节点碰撞会明确失败。
 
-`applyDiagrams` 合并并重验 Project，重复 ID 须显式替换。context 返回相关图解，范围裁剪仅保留引用完整的图解及图专属来源。DiagramReader 复用同一渲染器，提供切图、SVG 下载和来源定位，窄屏在图框内滚动。
+`applyDiagrams` 合并并重验 Project，重复 ID 须显式替换。context 返回相关图解，范围裁剪仅保留引用完整的图解及图专属来源。DiagramReader 复用内置渲染器，提供切图、SVG 下载、来源定位及 steps 与对象的双向聚焦，键盘可选步骤，窄屏在图框内滚动。
 
-`src/node/guide.ts` 负责先渲染再暂存并原子发布图文包，拒绝覆盖已有目录，默认移除来源正文。可选 PNG 适配器使用已有 Chromium，在无脚本、断网环境截图；SVG 本身无需浏览器、构建或服务。完整项目至少有架构、流程、机制；focused 至少一张。
+`src/node/guide.ts` 拥有统一 contract → evidence → render → browser → references → publish 管线。finalize 使用 node/evidence.ts 核验当前文件、node/svg-check.ts 在无网络无脚本的已有 Chromium 中检查实际字形；任一阶段失败不发布。verification.json 绑定材料与 SVG/PNG/Markdown 指纹，check 检查后续变化。收据不签名，visualReview 明确 not-requested。guide 是兼容入口，未请求的浏览器/来源检查明确 skipped。完整项目至少有架构、流程、机制；focused 至少一张。
+
+node/archify.ts 是显式本地编译器适配，支持 architecture/workflow/sequence/lifecycle 的原生校验和构图，提取受控独立 SVG 后仍走字形检查。comparison 拒绝，自调用仅在可保真时映射为入站消息后的内部动作注释。不会默认安装依赖或启动额外模型。HTML 继续用内置渲染器，不声称与 Archify 像素一致。
 
 ## 6. 实验模型
 
@@ -129,7 +132,7 @@ JS/TS 处理相对 `import`、顶层命名 function/class/interface。同一文�
 
 普通构建输出 `dist`；portable 构建把 JS/CSS 内嵌到 HTML，生成 `dist-portable/index.html`。准备脚本将模板复制到开发和生产可访问的 `portable.html`。
 
-`scopeProject` 裁剪完整项目、概念及前置或选定节点子图，保留用到的来源；节点的 `conceptIds` 同步裁剪，允许多个概念共用一个节点。默认清空来源正文，移除上游原始节点 ID。讲解正文、路径、hash 和警告仍保留。
+`scopeProject` 裁剪完整项目、概念及前置或选定节点子图，保留用到的来源；节点的 `conceptIds` 同步裁剪，允许多个概念共用一个节点。默认清空来源正文，保留上游节点/关系原始 ID、证据与精确来源。范围外的可选图内 projectNodeId 解绑，图形和来源范围保持完整。讲解正文、路径、hash 和警告仍保留。
 
 `embedProject` 只替换 body 最后的 `ahatrace-data` JSON 容器，避免误命中打包脚本内的相同字面量。数据中的 `<` 转义为 Unicode，防止闭合 script 注入。离线页面二次导出时克隆文档并清空 `#root`，只保留运行时代码和经过范围处理的数据。
 
@@ -143,10 +146,16 @@ JS/TS 处理相对 `import`、顶层命名 function/class/interface。同一文�
 
 唯一 Skill 源目录是 `skills/ahatrace`，安装器链接完整目录到指定技能父目录，已有其他来源不覆盖；卸载仅移除本项目链接。运行时路径由启动器的真实文件位置解析，或用 `AHATRACE_ROOT` 显式指定，不把本机绝对路径写入可分发文件。输入输出相对路径保留调用者工作目录，只有显式 `build-html` 在运行时根目录启动构建。
 
-默认闭环不需要 dist、portable 模板或浏览器：scan/import → context → 当前 Agent 讲解/图解草稿 → lesson/diagram/validate → guide.md + SVG + JSON；simulate 返回确定性的指标与假设。context 默认 12 节点、上限 50，三种选择范围互斥；正文默认省略，显式读取至多每来源 3000 字符、总计 24000 字符，最多 200 条范围内关系，并标记截断。该 JSON 是局部上下文，不冒充完整 Project。
+默认闭环不需要 dist 或 portable 模板：scan/import → context/plan → 当前 Agent 讲解/图解草稿 → lesson/diagram → finalize/check → guide.md + SVG + JSON + verification.json。finalize 后台使用已有 Chromium，不把网页当入口；guide 保留无浏览器兼容路径；simulate 返回确定性的指标与假设。context 默认 12 节点、上限 50，三种选择范围互斥；正文默认省略，显式读取至多每来源 3000 字符、总计 24000 字符，最多 200 条范围内关系，并标记截断。该 JSON 是局部上下文，不冒充完整 Project。
 
 `test:skill` 在独立且含空格/中文的目录复制最小运行时，通过临时安装的完整 Skill 调用；禁止 TCP/fetch，清除额外模型配置，开始时没有任何构建/HTML。完成默认闭环后才加入阅读器源码，通过实际 build-html 入口构建并验证可选 HTML；另验复制 Skill 后通过 AHATRACE_ROOT 指定运行时。它验证命令与数据边界，不证明所有 Agent 的自动发现或自由生成质量。
 
 旧材料、环境变量和浏览器存储的兼容约定见 [使用指南](USAGE.md)。材料契约版本保持为 1，新导出模板的数据容器为 `ahatrace-data`。
 
 构建输出为 `dist/`、`dist-portable/`，可携带演示生成到 `dist-examples/`。测试收据位于 `.local/verification/`，Playwright 截图与 trace 位于其测试输出目录；这些目录均不提交。
+
+## 11. 本轮能力边界
+
+sourceRefs 由 core/evidence.ts 统一定义，可用于节点、关系、概念、导览、整图、图内对象与讲解步骤；范围裁剪和上下文提取必须保留其依赖。扫描 JS/TS 时为声明、导入和候选调用记录真实行范围。source.hashScope 区分文件与片段，片段在移除正文后仍需 endLine。
+
+reading-plan.ts 根据入口命名、依赖与层信息提出入门/深入计划，不等同于 UA 的完整语义分析。Graphify/UA 目前接入的是保真数据适配，尚未内置其分析引擎。Graphify 可选解析引擎、多语言深层解析、评分/多义查询、增量缓存与重建仍待后续实现；本轮来源失效检测不能称为增量更新。

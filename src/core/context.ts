@@ -1,5 +1,6 @@
 import { findPath, searchNodes } from './graph';
 import type { Project } from './project';
+import { diagramSourceRefs } from './evidence';
 
 export interface ContextOptions {
   query?: string;
@@ -47,9 +48,13 @@ export function projectContext(project: Project, options: ContextOptions = {}) {
   );
   const sourceIds = new Set([
     ...nodes.flatMap((node) => node.sourceIds),
+    ...nodes.flatMap((n) => (n.sourceRefs ?? []).map((r) => r.sourceId)),
     ...edges.flatMap((edge) => edge.sourceIds),
+    ...edges.flatMap((e) => (e.sourceRefs ?? []).map((r) => r.sourceId)),
     ...concepts.flatMap((concept) => concept.sourceIds),
+    ...concepts.flatMap((c) => (c.sourceRefs ?? []).map((r) => r.sourceId)),
     ...diagrams.flatMap((d) => d.sourceIds),
+    ...diagrams.flatMap((d) => diagramSourceRefs(d).map((r) => r.sourceId)),
   ]);
   let budget = 24000;
   const sources = project.sources

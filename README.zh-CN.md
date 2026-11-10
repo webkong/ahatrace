@@ -64,14 +64,15 @@ npm run cli -- simulate singleflight --params '{"concurrency":60,"enabled":true}
 # Agent 阅读源码、写好讲解与图解草稿后
 npm run cli -- lesson .local/project.json --draft .local/lesson.json -o .local/learned.json
 npm run cli -- diagram .local/learned.json --draft .local/diagrams.json -o .local/visual.json
-npm run cli -- guide .local/visual.json -o .local/project-guide
+npm run cli -- finalize .local/visual.json --repo-root /path/to/project/src -o .local/project-guide
+npm run cli -- check .local/project-guide
 ```
 
 从其他项目执行时，使用 `skills/ahatrace/scripts/ahatrace.mjs` 的绝对路径。输入输出相对路径始终属于当前目标项目；`doctor` 检查运行时，`--help` 列出完整命令。
 
-默认图文包包含 `guide.md`、`diagrams/*.svg` 和 `project.json`。图解按主链路构图，使用语义类型、分组边界和贴近箭头的关系标签；扫描结果需要 Agent 阅读来源后组织成图，不能把文件节点表当架构图。创作格式见[图解契约](skills/ahatrace/references/visual-authoring.md)。
+默认图文包包含 `guide.md`、`diagrams/*.svg` 、`project.json` 和 `verification.json`。图解按主链路构图，使用语义类型、分组边界和贴近箭头的关系标签；扫描结果需要 Agent 阅读来源后组织成图，不能把文件节点表当架构图。创作格式见[图解契约](skills/ahatrace/references/visual-authoring.md)。
 
-`guide` 使用新目录，默认不附源码正文。单知识点可用 `--mode focused`；宿主不显示 SVG 时加 `--png`，需本机已有 Playwright Chromium。SVG 导出无需浏览器或 HTML 构建。原 `markdown` 命令继续提供兼容文字快照。
+`finalize` 统一核验来源、几何、实际字形与配图引用，附产物指纹收据，来源过期即停止。使用后台断网 Chromium 验收，不需要打开页面。`check` 复核产物有无改动。使用新目录，默认不附源码正文。单知识点可用 `--mode focused`；宿主不显示 SVG 时加 `--png`，需本机已有 Playwright Chromium。`guide` 保留无浏览器兼容路径，收据明确跳过的检查。两种方式均无需 HTML 构建。显式 `--archify-root` 可使用 Archify 四种原生编译器，HTML 阅读器继续使用内置渲染。原 `markdown` 命令继续提供兼容文字快照。
 
 ## 按需导出 HTML
 

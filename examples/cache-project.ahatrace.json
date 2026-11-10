@@ -3,8 +3,8 @@
   "id": "b4caec8aba8cae3e",
   "title": "一条请求的缓存之旅",
   "description": "从 API 到缓存、从在途任务到数据库，用真实代码和三个交互实验，理解并发、重试与过期。",
-  "revision": "unversioned",
-  "createdAt": "2026-11-10T07:40:26.730Z",
+  "revision": "a6fe2244f22d113418d02a119950f87f62fc904c",
+  "createdAt": "2026-11-10T12:14:13.547Z",
   "sourceKind": "sample",
   "sources": [
     {
@@ -13,7 +13,8 @@
       "language": "ts",
       "content": "import { loadSingleflight } from './cache';\nimport { withRetry } from './retry';\n\nexport async function getProduct(id: string): Promise<string> {\n  // 此处重试的是读取操作；不能把同一策略无条件套在付款等写入操作上。\n  return withRetry(() => loadSingleflight(id));\n}\n",
       "hash": "6434109a568a71ef30326a539e351dabe9590b8d641a097496d89e3e2c427c29",
-      "startLine": 1
+      "startLine": 1,
+      "hashScope": "file"
     },
     {
       "id": "s:1",
@@ -21,7 +22,8 @@
       "language": "ts",
       "content": "import { readProduct } from './database';\nimport { jitterTTL } from './ttl';\nconst values = new Map<string, { value: string; expires: number }>();\nconst inFlight = new Map<string, Promise<string>>();\n\nexport async function loadSingleflight(key: string): Promise<string> {\n  const cached = values.get(key);\n  if (cached && cached.expires > Date.now()) return cached.value;\n  const running = inFlight.get(key);\n  if (running) return running;\n  const pending = readProduct(key)\n    .then((value) => {\n      values.set(key, { value, expires: Date.now() + jitterTTL(60000, 30000) });\n      return value;\n    })\n    .finally(() => inFlight.delete(key));\n  inFlight.set(key, pending);\n  return pending;\n}\n",
       "hash": "909436f6a24f3f50eff7b7c553fd5328f03b6120bf10237c0cc4b509f44d087a",
-      "startLine": 1
+      "startLine": 1,
+      "hashScope": "file"
     },
     {
       "id": "s:2",
@@ -29,7 +31,8 @@
       "language": "ts",
       "content": "export async function readProduct(id: string): Promise<string> {\n  // 模拟数据库读延迟；演示服务没有真实外部数据库。\n  await new Promise((resolve) => setTimeout(resolve, 120));\n  return `product:${id}`;\n}\n",
       "hash": "544b880e3c2124159211caa7492b0c1eb4a4e578099298cff253d19969211c62",
-      "startLine": 1
+      "startLine": 1,
+      "hashScope": "file"
     },
     {
       "id": "s:3",
@@ -37,7 +40,8 @@
       "language": "ts",
       "content": "import { getProduct } from './api';\n\nexport async function handleRequest(id: string): Promise<string> {\n  return getProduct(id);\n}\n",
       "hash": "dd557e9ba4460222e8b0d938ed9c2edd79e01b7fc702f1730e13e800f56b256a",
-      "startLine": 1
+      "startLine": 1,
+      "hashScope": "file"
     },
     {
       "id": "s:4",
@@ -45,7 +49,8 @@
       "language": "ts",
       "content": "export async function withRetry<T>(operation: () => Promise<T>, attempts = 3): Promise<T> {\n  for (let i = 0; i < attempts; i++) {\n    try {\n      return await operation();\n    } catch (error) {\n      if (i === attempts - 1) throw error;\n      await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** i));\n    }\n  }\n  throw new Error('attempts 必须大于 0');\n}\n",
       "hash": "2a8b9316ca6db080acfd32b1bfb2cd45624d5f85d595802e114d84356c95ccbf",
-      "startLine": 1
+      "startLine": 1,
+      "hashScope": "file"
     },
     {
       "id": "s:5",
@@ -53,7 +58,8 @@
       "language": "ts",
       "content": "export function jitterTTL(base: number, spread: number): number {\n  // 随机 TTL 分散多个 Key 的到期时间，不合并同一个 Key 的请求。\n  return base + Math.floor(Math.random() * (spread + 1));\n}\n",
       "hash": "1d5e378cc4262ab13f60734ce86dd59c7f6082c83673fb5d720be7443eeba39a",
-      "startLine": 1
+      "startLine": 1,
+      "hashScope": "file"
     }
   ],
   "nodes": [
@@ -138,6 +144,13 @@
       "sourceIds": [
         "s:0"
       ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:0",
+          "line": 4,
+          "endLine": 7
+        }
+      ],
       "conceptIds": []
     },
     {
@@ -148,6 +161,13 @@
       "summary": "静态声明 · cache.ts:6",
       "sourceIds": [
         "s:1"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 6,
+          "endLine": 19
+        }
       ],
       "conceptIds": [
         "singleflight"
@@ -162,6 +182,13 @@
       "sourceIds": [
         "s:2"
       ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:2",
+          "line": 1,
+          "endLine": 5
+        }
+      ],
       "conceptIds": []
     },
     {
@@ -173,6 +200,13 @@
       "sourceIds": [
         "s:3"
       ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:3",
+          "line": 3,
+          "endLine": 5
+        }
+      ],
       "conceptIds": []
     },
     {
@@ -183,6 +217,13 @@
       "summary": "静态声明 · retry.ts:1",
       "sourceIds": [
         "s:4"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:4",
+          "line": 1,
+          "endLine": 11
+        }
       ],
       "conceptIds": [
         "retry"
@@ -196,6 +237,13 @@
       "summary": "静态声明 · ttl.ts:1",
       "sourceIds": [
         "s:5"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:5",
+          "line": 1,
+          "endLine": 4
+        }
       ],
       "conceptIds": [
         "ttl"
@@ -212,6 +260,13 @@
       "sourceIds": [
         "s:0"
       ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:0",
+          "line": 1,
+          "endLine": 1
+        }
+      ],
       "explanation": "从语法或显式导入提取的静态关系，未经运行验证。"
     },
     {
@@ -222,6 +277,13 @@
       "evidence": "extracted",
       "sourceIds": [
         "s:0"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:0",
+          "line": 2,
+          "endLine": 2
+        }
       ],
       "explanation": "从语法或显式导入提取的静态关系，未经运行验证。"
     },
@@ -234,6 +296,13 @@
       "sourceIds": [
         "s:0"
       ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:0",
+          "line": 4,
+          "endLine": 7
+        }
+      ],
       "explanation": "从语法或显式导入提取的静态关系，未经运行验证。"
     },
     {
@@ -244,6 +313,13 @@
       "evidence": "extracted",
       "sourceIds": [
         "s:1"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 1,
+          "endLine": 1
+        }
       ],
       "explanation": "从语法或显式导入提取的静态关系，未经运行验证。"
     },
@@ -256,6 +332,13 @@
       "sourceIds": [
         "s:1"
       ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 2,
+          "endLine": 2
+        }
+      ],
       "explanation": "从语法或显式导入提取的静态关系，未经运行验证。"
     },
     {
@@ -266,6 +349,13 @@
       "evidence": "extracted",
       "sourceIds": [
         "s:1"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 6,
+          "endLine": 19
+        }
       ],
       "explanation": "从语法或显式导入提取的静态关系，未经运行验证。"
     },
@@ -278,6 +368,13 @@
       "sourceIds": [
         "s:2"
       ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:2",
+          "line": 1,
+          "endLine": 5
+        }
+      ],
       "explanation": "从语法或显式导入提取的静态关系，未经运行验证。"
     },
     {
@@ -288,6 +385,13 @@
       "evidence": "extracted",
       "sourceIds": [
         "s:3"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:3",
+          "line": 1,
+          "endLine": 1
+        }
       ],
       "explanation": "从语法或显式导入提取的静态关系，未经运行验证。"
     },
@@ -300,6 +404,13 @@
       "sourceIds": [
         "s:3"
       ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:3",
+          "line": 3,
+          "endLine": 5
+        }
+      ],
       "explanation": "从语法或显式导入提取的静态关系，未经运行验证。"
     },
     {
@@ -310,6 +421,13 @@
       "evidence": "extracted",
       "sourceIds": [
         "s:4"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:4",
+          "line": 1,
+          "endLine": 11
+        }
       ],
       "explanation": "从语法或显式导入提取的静态关系，未经运行验证。"
     },
@@ -322,6 +440,13 @@
       "sourceIds": [
         "s:5"
       ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:5",
+          "line": 1,
+          "endLine": 4
+        }
+      ],
       "explanation": "从语法或显式导入提取的静态关系，未经运行验证。"
     },
     {
@@ -332,6 +457,13 @@
       "evidence": "inferred",
       "sourceIds": [
         "s:0"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:0",
+          "line": 6,
+          "endLine": 6
+        }
       ],
       "explanation": "按导入名称解析的候选调用，可能受运行时绑定影响。"
     },
@@ -344,6 +476,13 @@
       "sourceIds": [
         "s:0"
       ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:0",
+          "line": 6,
+          "endLine": 6
+        }
+      ],
       "explanation": "按导入名称解析的候选调用，可能受运行时绑定影响。"
     },
     {
@@ -354,6 +493,13 @@
       "evidence": "inferred",
       "sourceIds": [
         "s:1"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 11,
+          "endLine": 11
+        }
       ],
       "explanation": "按导入名称解析的候选调用，可能受运行时绑定影响。"
     },
@@ -366,6 +512,13 @@
       "sourceIds": [
         "s:1"
       ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 13,
+          "endLine": 13
+        }
+      ],
       "explanation": "按导入名称解析的候选调用，可能受运行时绑定影响。"
     },
     {
@@ -376,6 +529,13 @@
       "evidence": "inferred",
       "sourceIds": [
         "s:3"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:3",
+          "line": 4,
+          "endLine": 4
+        }
       ],
       "explanation": "按导入名称解析的候选调用，可能受运行时绑定影响。"
     }
@@ -518,6 +678,23 @@
         "s:1",
         "s:2"
       ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:3",
+          "line": 3,
+          "endLine": 5
+        },
+        {
+          "sourceId": "s:0",
+          "line": 4,
+          "endLine": 7
+        },
+        {
+          "sourceId": "s:1",
+          "line": 6,
+          "endLine": 19
+        }
+      ],
       "nodeIds": [
         "file:main.ts",
         "file:api.ts",
@@ -555,6 +732,14 @@
           "rank": 0,
           "tone": "default",
           "type": "frontend",
+          "projectNodeId": "file:main.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:3",
+              "line": 3,
+              "endLine": 5
+            }
+          ],
           "pos": [
             20,
             80
@@ -569,6 +754,14 @@
           "rank": 0,
           "tone": "accent",
           "type": "backend",
+          "projectNodeId": "file:api.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:0",
+              "line": 4,
+              "endLine": 7
+            }
+          ],
           "pos": [
             360,
             80
@@ -583,6 +776,14 @@
           "rank": 1,
           "tone": "accent",
           "type": "backend",
+          "projectNodeId": "file:cache.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 6,
+              "endLine": 19
+            }
+          ],
           "pos": [
             360,
             300
@@ -597,6 +798,14 @@
           "rank": 1,
           "tone": "default",
           "type": "database",
+          "projectNodeId": "file:database.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:2",
+              "line": 1,
+              "endLine": 5
+            }
+          ],
           "pos": [
             790,
             300
@@ -609,19 +818,104 @@
           "source": "entry",
           "target": "api",
           "label": "商品 ID",
-          "dashed": false
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:3",
+              "line": 4,
+              "endLine": 4
+            }
+          ]
         },
         {
           "source": "api",
           "target": "cache",
           "label": "缓存读取 + 退避重试",
-          "dashed": false
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:0",
+              "line": 6,
+              "endLine": 6
+            }
+          ]
         },
         {
           "source": "cache",
           "target": "db",
           "label": "未命中时回源",
-          "dashed": false
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 17
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "id": "entry",
+          "title": "找到入口",
+          "body": "handleRequest 将商品 ID 交给 API 层，尚未直接读库。",
+          "nodeIds": [
+            "entry",
+            "api"
+          ],
+          "edgeIndices": [
+            0
+          ],
+          "sourceRefs": [
+            {
+              "sourceId": "s:3",
+              "line": 3,
+              "endLine": 5
+            }
+          ]
+        },
+        {
+          "id": "policies",
+          "title": "组合读取策略",
+          "body": "API 把 loadSingleflight 交给 withRetry；合并和重试承担不同职责。",
+          "nodeIds": [
+            "api",
+            "cache"
+          ],
+          "edgeIndices": [
+            1
+          ],
+          "sourceRefs": [
+            {
+              "sourceId": "s:0",
+              "line": 4,
+              "endLine": 7
+            }
+          ]
+        },
+        {
+          "id": "origin",
+          "title": "确认实际回源",
+          "body": "缓存和在途表均未命中才调用 readProduct；数据库延迟为教学模拟。",
+          "nodeIds": [
+            "cache",
+            "db"
+          ],
+          "edgeIndices": [
+            2
+          ],
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 6,
+              "endLine": 19
+            },
+            {
+              "sourceId": "s:2",
+              "line": 1,
+              "endLine": 5
+            }
+          ]
         }
       ]
     },
@@ -637,6 +931,13 @@
       "theme": "dark",
       "sourceIds": [
         "s:1"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 6,
+          "endLine": 19
+        }
       ],
       "nodeIds": [
         "file:cache.ts"
@@ -664,6 +965,14 @@
           "rank": 0,
           "tone": "default",
           "type": "gate",
+          "projectNodeId": "symbol:cache.ts:loadSingleflight",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 7,
+              "endLine": 8
+            }
+          ],
           "pos": [
             20,
             60
@@ -678,6 +987,14 @@
           "rank": 0,
           "tone": "accent",
           "type": "backend",
+          "projectNodeId": "symbol:cache.ts:loadSingleflight",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 8,
+              "endLine": 8
+            }
+          ],
           "pos": [
             520,
             60
@@ -692,6 +1009,14 @@
           "rank": 1,
           "tone": "default",
           "type": "gate",
+          "projectNodeId": "symbol:cache.ts:loadSingleflight",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 9,
+              "endLine": 10
+            }
+          ],
           "pos": [
             20,
             250
@@ -706,6 +1031,14 @@
           "rank": 1,
           "tone": "accent",
           "type": "queue",
+          "projectNodeId": "symbol:cache.ts:loadSingleflight",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 10,
+              "endLine": 10
+            }
+          ],
           "pos": [
             520,
             250
@@ -720,6 +1053,14 @@
           "rank": 2,
           "tone": "default",
           "type": "backend",
+          "projectNodeId": "symbol:cache.ts:loadSingleflight",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 17
+            }
+          ],
           "pos": [
             20,
             440
@@ -734,6 +1075,14 @@
           "rank": 2,
           "tone": "accent",
           "type": "backend",
+          "projectNodeId": "symbol:cache.ts:loadSingleflight",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 18,
+              "endLine": 18
+            }
+          ],
           "pos": [
             520,
             440
@@ -746,7 +1095,14 @@
           "source": "cache",
           "target": "hit",
           "label": "命中且未过期",
-          "dashed": false
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 8,
+              "endLine": 8
+            }
+          ]
         },
         {
           "source": "cache",
@@ -754,13 +1110,27 @@
           "label": "未命中",
           "dashed": false,
           "sourceSide": "bottom",
-          "targetSide": "top"
+          "targetSide": "top",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 8,
+              "endLine": 9
+            }
+          ]
         },
         {
           "source": "flight",
           "target": "wait",
           "label": "已有任务",
-          "dashed": false
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 10,
+              "endLine": 10
+            }
+          ]
         },
         {
           "source": "flight",
@@ -768,13 +1138,88 @@
           "label": "没有任务",
           "dashed": false,
           "sourceSide": "bottom",
-          "targetSide": "top"
+          "targetSide": "top",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 17
+            }
+          ]
         },
         {
           "source": "create",
           "target": "result",
           "label": "返回结果",
-          "dashed": false
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 18,
+              "endLine": 18
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "id": "cache-hit",
+          "title": "先检查有效缓存",
+          "body": "命中且未过期时直接返回，不创建回源任务。",
+          "nodeIds": [
+            "cache",
+            "hit"
+          ],
+          "edgeIndices": [
+            0
+          ],
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 7,
+              "endLine": 8
+            }
+          ]
+        },
+        {
+          "id": "join",
+          "title": "复用同 Key 在途任务",
+          "body": "缓存未命中后查看 inFlight；已有 Promise 时返回同一任务。",
+          "nodeIds": [
+            "flight",
+            "wait"
+          ],
+          "edgeIndices": [
+            1,
+            2
+          ],
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 9,
+              "endLine": 10
+            }
+          ]
+        },
+        {
+          "id": "create",
+          "title": "创建与清理",
+          "body": "没有在途任务才回源，成功写缓存，finally 清理在途表。",
+          "nodeIds": [
+            "create",
+            "result"
+          ],
+          "edgeIndices": [
+            3,
+            4
+          ],
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 18
+            }
+          ]
         }
       ]
     },
@@ -791,6 +1236,18 @@
       "sourceIds": [
         "s:1",
         "s:2"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 6,
+          "endLine": 19
+        },
+        {
+          "sourceId": "s:2",
+          "line": 1,
+          "endLine": 5
+        }
       ],
       "nodeIds": [
         "file:cache.ts"
@@ -822,7 +1279,15 @@
           "lane": 1,
           "rank": 0,
           "tone": "accent",
-          "type": "queue"
+          "type": "queue",
+          "projectNodeId": "file:cache.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 3,
+              "endLine": 19
+            }
+          ]
         },
         {
           "id": "db",
@@ -831,7 +1296,15 @@
           "lane": 2,
           "rank": 0,
           "tone": "default",
-          "type": "database"
+          "type": "database",
+          "projectNodeId": "file:database.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:2",
+              "line": 1,
+              "endLine": 5
+            }
+          ]
         }
       ],
       "edges": [
@@ -839,37 +1312,79 @@
           "source": "caller",
           "target": "cache",
           "label": "A：缓存未命中，创建 Promise 并登记",
-          "dashed": false
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 7,
+              "endLine": 17
+            }
+          ]
         },
         {
           "source": "cache",
           "target": "db",
           "label": "开始一次回源读取",
-          "dashed": false
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 11
+            }
+          ]
         },
         {
           "source": "caller",
           "target": "cache",
           "label": "B：发现同 Key Promise，等待已有任务",
-          "dashed": false
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 9,
+              "endLine": 10
+            }
+          ]
         },
         {
           "source": "db",
           "target": "cache",
           "label": "返回读取结果",
-          "dashed": false
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 12,
+              "endLine": 15
+            }
+          ]
         },
         {
           "source": "cache",
           "target": "cache",
           "label": "更新缓存，清理在途表",
-          "dashed": false
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 13,
+              "endLine": 17
+            }
+          ]
         },
         {
           "source": "cache",
           "target": "caller",
           "label": "A 与 B 分别得到结果",
-          "dashed": true
+          "dashed": true,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 18,
+              "endLine": 18
+            }
+          ]
         }
       ]
     }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Project } from './project';
+import { sourceRefs, diagramSourceRefs } from './evidence';
 
 const reference = z.string().min(1).max(240);
 const point = z.tuple([z.number().finite().min(0).max(1800), z.number().finite().min(0).max(2400)]);
@@ -16,6 +17,7 @@ export const diagramSchema = z
     evidence: z.enum(['extracted', 'inferred', 'observed']),
     theme: z.enum(['dark', 'light']).default('dark'),
     sourceIds: z.array(reference).max(40).default([]),
+    sourceRefs,
     nodeIds: z.array(reference).max(100).default([]),
     conceptIds: z.array(reference).max(20).default([]),
     lanes: z.array(z.string().min(1).max(80)).min(1).max(4),
@@ -45,6 +47,9 @@ export const diagramSchema = z
             type: z
               .enum(['frontend', 'backend', 'database', 'external', 'queue', 'gate'])
               .default('backend'),
+            projectNodeId: reference.optional(),
+            sourceRefs,
+            stateRole: z.enum(['initial', 'normal', 'final']).optional(),
             pos: point.optional(),
             width: z.number().finite().min(160).max(420).optional(),
           })
@@ -64,10 +69,26 @@ export const diagramSchema = z
             targetSide: side.optional(),
             via: z.array(point).max(8).optional(),
             labelAt: point.optional(),
+            sourceRefs,
           })
           .strict(),
       )
       .max(48),
+    steps: z
+      .array(
+        z
+          .object({
+            id: reference,
+            title: z.string().min(1).max(160),
+            body: z.string().min(1).max(2000),
+            nodeIds: z.array(reference).max(24),
+            edgeIndices: z.array(z.number().int().nonnegative()).max(48).optional(),
+            sourceRefs,
+          })
+          .strict(),
+      )
+      .max(24)
+      .optional(),
   })
   .strict();
 
@@ -94,6 +115,16 @@ export function validateDiagrams(project: Project) {
     for (const edge of diagram.edges)
       if (!ids.has(edge.source) || !ids.has(edge.target))
         throw new Error(`图解 ${diagram.id} 连线引用不存在`);
+    const stepIds = new Set<string>();
+    for (const step of diagram.steps ?? []) {
+      if (stepIds.has(step.id)) throw new Error('图解步骤 ID 重复');
+      stepIds.add(step.id);
+      if (
+        step.nodeIds.some((id) => !ids.has(id)) ||
+        step.edgeIndices?.some((i) => i >= diagram.edges.length)
+      )
+        throw new Error(`图解 ${diagram.id} 步骤引用不存在`);
+    }
     if (new Set(diagram.groups.map((g) => g.id)).size !== diagram.groups.length)
       throw new Error(`图解 ${diagram.id} 分组 ID 重复`);
     for (const group of diagram.groups)
@@ -108,7 +139,11 @@ export function validateDiagrams(project: Project) {
         )
       )
         throw new Error(`图解 ${diagram.id} 主链路缺少有向连线`);
-    if (!diagram.sourceIds.length && project.sourceKind !== 'authored')
+    if (
+      !diagram.sourceIds.length &&
+      !diagramSourceRefs(diagram).length &&
+      project.sourceKind !== 'authored'
+    )
       throw new Error(`图解 ${diagram.id} 缺少来源，请关联实际依据`);
   }
 }

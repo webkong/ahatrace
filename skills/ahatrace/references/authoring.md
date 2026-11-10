@@ -11,7 +11,7 @@
 - context、simulate、markdown 默认 stdout，也支持 `-o`。stdout 为 context/simulate 的单个 JSON 或 Markdown，没有混入成功日志。
 - `markdown` 和 `export` 均支持 `--concept id` 或 `--nodes id,id`，两者互斥。概念会附带必要前置；nodes 表示节点子图，本身不保证顺序构成有向路径。
 - Markdown/HTML 默认移除来源正文，保留讲解、来源路径与 hash。`--include-source` 会附带范围内完整正文。
-- 单文件输出原子替换；输入、参数、引用或生成失败时旧输出保留。更新同 ID 讲解需要 `lesson --replace`。guide 生成新目录图文包，已有目录拒绝覆盖；图解字段与实际渲染验收见 [图解契约](visual-authoring.md)。
+- 单文件输出原子替换；输入、参数、引用或生成失败时旧输出保留。更新同 ID 讲解需要 `lesson --replace`。finalize 统一验收并附 verification.json，check 核对其文件指纹；guide 保留无需浏览器的兼容路径，收据明确跳过实际字形检查。图文包只写新目录，已有目录拒绝覆盖；图解字段与实际渲染验收见 [图解契约](visual-authoring.md)。
 
 ## 当前 Agent 编写讲解
 
@@ -46,7 +46,7 @@
 }
 ```
 
-sourceIds/nodeIds 由实际 context 获取。id、题目 id 在材料内唯一；前置必须存在且无环；答案从 0 开始。实验可省略，只接受现有三种。未知顶层草稿字段拒绝；完整契约由运行时校验。没有来源时允许空 sourceIds，但工具会补充未核实警告，不能伪造来源 ID。
+sourceIds/nodeIds 由实际 context 获取。Concept 可附 sourceRefs=[{sourceId,line,endLine?}] 精确引用；Source 的 hashScope 为 file 或 excerpt，片段必须保留真实 startLine/endLine。分享移除正文后，仍靠范围与 hash 核验片段。verify-sources --repo-root 返回 current/stale/unverified 及受影响对象，不能把字节一致当作断言语义已核实。id、题目 id 在材料内唯一；前置必须存在且无环；答案从 0 开始。实验可省略，只接受现有三种。未知顶层草稿字段拒绝；完整契约由运行时校验。没有来源时允许空 sourceIds，但工具会补充未核实警告，不能伪造来源 ID。
 
 lesson 将新概念关联到 nodeIds 指定的节点。替换时保留其他概念，按新 nodeIds 更新这个概念的关联。随后对完整 Project 校验，包含题目、来源、前置和导览引用。
 

@@ -4,7 +4,7 @@
   "title": "一次支付请求的重试边界",
   "description": "直接从一份机制说明制作讲解，复用响应超时与幂等实验，无需项目源码。",
   "revision": "document-v1",
-  "createdAt": "2026-11-10T07:40:26.730Z",
+  "createdAt": "2026-11-10T12:14:13.547Z",
   "sourceKind": "authored",
   "sources": [
     {
@@ -58,6 +58,7 @@
       ]
     }
   ],
+  "diagrams": [],
   "tour": [
     {
       "id": "read-note",

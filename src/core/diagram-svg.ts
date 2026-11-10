@@ -56,7 +56,10 @@ const icons: Record<Diagram['nodes'][number]['type'], string> = {
 
 // Only validated fields become escaped text or controlled SVG geometry.
 // No foreign markup, remote asset, CSS input, or executable input is accepted.
-export function renderDiagramSvg(diagram: Diagram): string {
+export function renderDiagramSvg(
+  diagram: Diagram,
+  focus?: { nodeIds: string[]; edgeIndices?: number[] },
+): string {
   const l = layoutDiagram(diagram),
     prefix = `a-${diagram.id}`;
   const dark = diagram.theme === 'dark',
@@ -112,7 +115,7 @@ export function renderDiagramSvg(diagram: Diagram): string {
     const edge = diagram.edges[i],
       color = route.primary ? primaryEdge : normalEdge;
     parts.push(
-      `<polyline data-edge="${i}" points="${route.points.map((p) => p.join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="${route.primary ? 2 : 1.4}" stroke-linejoin="round" ${edge.dashed ? 'stroke-dasharray="5 5"' : ''} marker-end="url(#${prefix}-${route.primary ? 'primary' : 'normal'})"/>`,
+      `<polyline data-edge="${i}" opacity="${!focus || focus.edgeIndices?.includes(i) || (focus.nodeIds.includes(edge.source) && focus.nodeIds.includes(edge.target)) ? 1 : 0.25}" points="${route.points.map((p) => p.join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="${route.primary ? 2 : 1.4}" stroke-linejoin="round" ${edge.dashed ? 'stroke-dasharray="5 5"' : ''} marker-end="url(#${prefix}-${route.primary ? 'primary' : 'normal'})"/>`,
     );
   });
   for (const node of diagram.nodes) {
@@ -129,10 +132,18 @@ export function renderDiagramSvg(diagram: Diagram): string {
     const labels = l.labelLines.get(node.id)!,
       details = l.detailLines.get(node.id)!;
     parts.push(
-      `<g data-node="${xml(node.id)}"><rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="${diagram.kind === 'state' ? 20 : 7}" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>`,
+      `<g data-node="${xml(node.id)}" opacity="${!focus || focus.nodeIds.includes(node.id) ? 1 : 0.3}"><rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="${diagram.kind === 'state' ? 20 : 7}" fill="${fill}" stroke="${focus?.nodeIds.includes(node.id) ? primaryEdge : stroke}" stroke-width="${focus?.nodeIds.includes(node.id) ? 2.5 : 1.2}"/>`,
       `<g transform="translate(${box.x + 16},${box.y + 17})" fill="none" stroke="${ink}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${icons[node.type]}</g>`,
       text(labels, box.x + 44, box.y + 32, 15, dark ? '#e5edf8' : '#26374b', 21, 600),
     );
+    if (diagram.kind === 'state' && node.stateRole === 'final')
+      parts.push(
+        `<rect x="${box.x + 5}" y="${box.y + 5}" width="${box.width - 10}" height="${box.height - 10}" rx="16" fill="none" stroke="${stroke}"/>`,
+      );
+    if (diagram.kind === 'state' && node.stateRole === 'initial')
+      parts.push(
+        `<circle cx="${box.x + box.width - 16}" cy="${box.y + 16}" r="4" fill="${primaryEdge}"/>`,
+      );
     if (details.length)
       parts.push(text(details, box.x + 16, box.y + 40 + labels.length * 21, 12, muted, 18));
     parts.push('</g>');

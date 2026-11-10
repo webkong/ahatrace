@@ -26,9 +26,16 @@ export function findPath(project: Project, from: string, to: string): string[] |
       return result;
     }
     for (const edge of project.edges) {
-      if (edge.source === current && !parent.has(edge.target)) {
-        parent.set(edge.target, current);
-        queue.push(edge.target);
+      const target =
+        edge.source === current
+          ? edge.target
+          : edge.target === current &&
+              ['bidirectional', 'undirected'].includes(edge.direction ?? '')
+            ? edge.source
+            : undefined;
+      if (target && !parent.has(target)) {
+        parent.set(target, current);
+        queue.push(target);
       }
     }
   }

@@ -44,7 +44,7 @@ It preserves unrelated skills. For a custom installation, use the same destinati
 - Follow directed relationships with evidence labels and source references.
 - Create explanations, misconceptions, prerequisites, and transfer questions.
 - Compare deterministic singleflight, retry/idempotency, and TTL jitter experiments.
-- Deliver `guide.md`, rendered `diagrams/*.svg`, and editable `project.json`; optionally add PNG previews.
+- Deliver `guide.md`, rendered `diagrams/*.svg`, editable `project.json`, and `verification.json`; optionally add PNG previews.
 - Compose diagrams around the main path, semantic types, boundaries, and readable relationship labels.
 - Export a self-contained HTML reader on demand.
 
@@ -68,12 +68,13 @@ npm run cli -- simulate singleflight --params '{"concurrency":60,"enabled":true}
 # After the agent authors explanations and diagrams:
 npm run cli -- lesson .local/project.json --draft .local/lesson.json -o .local/learned.json
 npm run cli -- diagram .local/learned.json --draft .local/diagrams.json -o .local/visual.json
-npm run cli -- guide .local/visual.json -o .local/project-guide
+npm run cli -- finalize .local/visual.json --repo-root /path/to/project/src -o .local/project-guide
+npm run cli -- check .local/project-guide
 ```
 
 From another project, use the absolute path to `skills/ahatrace/scripts/ahatrace.mjs`. Relative inputs and outputs belong to your current directory; `doctor` checks the runtime and `--help` lists commands.
 
-The agent reads the relevant source before authoring diagram semantics and placement; scanning alone does not produce an architecture. See the [diagram contract](skills/ahatrace/references/visual-authoring.md). `guide` writes a new directory and omits source bodies by default. For a focused topic, use `--mode focused`; `--png` adds previews using an already installed Playwright Chromium. SVG output needs no browser, web server, or HTML build. The legacy `markdown` command remains a text snapshot.
+The agent reads the relevant source before authoring diagram semantics and placement; scanning alone does not produce an architecture. See the [diagram contract](skills/ahatrace/references/visual-authoring.md). `finalize` verifies current sources, geometry, rendered text and image references, then publishes a new directory with `verification.json`. It uses an installed Playwright Chromium offline in the background; no HTML page needs to be opened. Source drift blocks publication; missing snapshot hashes are reported as unverified. It omits source bodies by default. For a focused topic, use `--mode focused`; `--png` adds previews using an already installed Playwright Chromium. `guide` remains a browser-free compatibility export and records skipped checks. Neither path needs a web server or HTML build. An explicit `--archify-root` enables four native Archify compilers; the optional HTML reader continues to use the built-in renderer. The legacy `markdown` command remains a text snapshot.
 
 ## Optional HTML reader
 

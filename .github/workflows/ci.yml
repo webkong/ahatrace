@@ -55,6 +55,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build
+      - run: npm run test:skill -- --require-browser
       - run: npm run test:e2e
       - run: npm run test:e2e:production
       - run: npm run demo:export

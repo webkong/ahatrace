@@ -21,7 +21,15 @@
           "rank": 0,
           "pos": [20, 80],
           "type": "frontend",
-          "width": 220
+          "width": 220,
+          "projectNodeId": "file:main.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:3",
+              "line": 3,
+              "endLine": 5
+            }
+          ]
         },
         {
           "id": "api",
@@ -32,7 +40,15 @@
           "tone": "accent",
           "pos": [360, 80],
           "type": "backend",
-          "width": 230
+          "width": 230,
+          "projectNodeId": "file:api.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:0",
+              "line": 4,
+              "endLine": 7
+            }
+          ]
         },
         {
           "id": "cache",
@@ -43,7 +59,15 @@
           "tone": "accent",
           "pos": [360, 300],
           "type": "backend",
-          "width": 230
+          "width": 230,
+          "projectNodeId": "file:cache.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 6,
+              "endLine": 19
+            }
+          ]
         },
         {
           "id": "db",
@@ -53,24 +77,53 @@
           "rank": 1,
           "pos": [790, 300],
           "type": "database",
-          "width": 220
+          "width": 220,
+          "projectNodeId": "file:database.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:2",
+              "line": 1,
+              "endLine": 5
+            }
+          ]
         }
       ],
       "edges": [
         {
           "source": "entry",
           "target": "api",
-          "label": "商品 ID"
+          "label": "商品 ID",
+          "sourceRefs": [
+            {
+              "sourceId": "s:3",
+              "line": 4,
+              "endLine": 4
+            }
+          ]
         },
         {
           "source": "api",
           "target": "cache",
-          "label": "缓存读取 + 退避重试"
+          "label": "缓存读取 + 退避重试",
+          "sourceRefs": [
+            {
+              "sourceId": "s:0",
+              "line": 6,
+              "endLine": 6
+            }
+          ]
         },
         {
           "source": "cache",
           "target": "db",
-          "label": "未命中时回源"
+          "label": "未命中时回源",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 17
+            }
+          ]
         }
       ],
       "mainPath": ["entry", "api", "cache", "db"],
@@ -79,6 +132,72 @@
           "id": "strategy",
           "label": "读取策略 · examples/cache-service",
           "nodeIds": ["api", "cache"]
+        }
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:3",
+          "line": 3,
+          "endLine": 5
+        },
+        {
+          "sourceId": "s:0",
+          "line": 4,
+          "endLine": 7
+        },
+        {
+          "sourceId": "s:1",
+          "line": 6,
+          "endLine": 19
+        }
+      ],
+      "steps": [
+        {
+          "id": "entry",
+          "title": "找到入口",
+          "body": "handleRequest 将商品 ID 交给 API 层，尚未直接读库。",
+          "nodeIds": ["entry", "api"],
+          "edgeIndices": [0],
+          "sourceRefs": [
+            {
+              "sourceId": "s:3",
+              "line": 3,
+              "endLine": 5
+            }
+          ]
+        },
+        {
+          "id": "policies",
+          "title": "组合读取策略",
+          "body": "API 把 loadSingleflight 交给 withRetry；合并和重试承担不同职责。",
+          "nodeIds": ["api", "cache"],
+          "edgeIndices": [1],
+          "sourceRefs": [
+            {
+              "sourceId": "s:0",
+              "line": 4,
+              "endLine": 7
+            }
+          ]
+        },
+        {
+          "id": "origin",
+          "title": "确认实际回源",
+          "body": "缓存和在途表均未命中才调用 readProduct；数据库延迟为教学模拟。",
+          "nodeIds": ["cache", "db"],
+          "edgeIndices": [2],
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 6,
+              "endLine": 19
+            },
+            {
+              "sourceId": "s:2",
+              "line": 1,
+              "endLine": 5
+            }
+          ]
         }
       ]
     },
@@ -103,7 +222,15 @@
           "rank": 0,
           "pos": [20, 60],
           "type": "gate",
-          "width": 240
+          "width": 240,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 7,
+              "endLine": 8
+            }
+          ],
+          "projectNodeId": "symbol:cache.ts:loadSingleflight"
         },
         {
           "id": "hit",
@@ -113,7 +240,15 @@
           "tone": "accent",
           "pos": [520, 60],
           "type": "backend",
-          "width": 240
+          "width": 240,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 8,
+              "endLine": 8
+            }
+          ],
+          "projectNodeId": "symbol:cache.ts:loadSingleflight"
         },
         {
           "id": "flight",
@@ -122,7 +257,15 @@
           "rank": 1,
           "pos": [20, 250],
           "type": "gate",
-          "width": 240
+          "width": 240,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 9,
+              "endLine": 10
+            }
+          ],
+          "projectNodeId": "symbol:cache.ts:loadSingleflight"
         },
         {
           "id": "wait",
@@ -132,7 +275,15 @@
           "tone": "accent",
           "pos": [520, 250],
           "type": "queue",
-          "width": 240
+          "width": 240,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 10,
+              "endLine": 10
+            }
+          ],
+          "projectNodeId": "symbol:cache.ts:loadSingleflight"
         },
         {
           "id": "create",
@@ -142,7 +293,15 @@
           "rank": 2,
           "pos": [20, 440],
           "type": "backend",
-          "width": 240
+          "width": 240,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 17
+            }
+          ],
+          "projectNodeId": "symbol:cache.ts:loadSingleflight"
         },
         {
           "id": "result",
@@ -152,41 +311,135 @@
           "tone": "accent",
           "pos": [520, 440],
           "type": "backend",
-          "width": 240
+          "width": 240,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 18,
+              "endLine": 18
+            }
+          ],
+          "projectNodeId": "symbol:cache.ts:loadSingleflight"
         }
       ],
       "edges": [
         {
           "source": "cache",
           "target": "hit",
-          "label": "命中且未过期"
+          "label": "命中且未过期",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 8,
+              "endLine": 8
+            }
+          ]
         },
         {
           "source": "cache",
           "target": "flight",
           "label": "未命中",
           "sourceSide": "bottom",
-          "targetSide": "top"
+          "targetSide": "top",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 8,
+              "endLine": 9
+            }
+          ]
         },
         {
           "source": "flight",
           "target": "wait",
-          "label": "已有任务"
+          "label": "已有任务",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 10,
+              "endLine": 10
+            }
+          ]
         },
         {
           "source": "flight",
           "target": "create",
           "label": "没有任务",
           "sourceSide": "bottom",
-          "targetSide": "top"
+          "targetSide": "top",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 17
+            }
+          ]
         },
         {
           "source": "create",
           "target": "result",
-          "label": "返回结果"
+          "label": "返回结果",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 18,
+              "endLine": 18
+            }
+          ]
         }
       ],
-      "mainPath": ["cache", "flight", "create", "result"]
+      "mainPath": ["cache", "flight", "create", "result"],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 6,
+          "endLine": 19
+        }
+      ],
+      "steps": [
+        {
+          "id": "cache-hit",
+          "title": "先检查有效缓存",
+          "body": "命中且未过期时直接返回，不创建回源任务。",
+          "nodeIds": ["cache", "hit"],
+          "edgeIndices": [0],
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 7,
+              "endLine": 8
+            }
+          ]
+        },
+        {
+          "id": "join",
+          "title": "复用同 Key 在途任务",
+          "body": "缓存未命中后查看 inFlight；已有 Promise 时返回同一任务。",
+          "nodeIds": ["flight", "wait"],
+          "edgeIndices": [1, 2],
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 9,
+              "endLine": 10
+            }
+          ]
+        },
+        {
+          "id": "create",
+          "title": "创建与清理",
+          "body": "没有在途任务才回源，成功写缓存，finally 清理在途表。",
+          "nodeIds": ["create", "result"],
+          "edgeIndices": [3, 4],
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 18
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "shared-promise-sequence",
@@ -215,47 +468,117 @@
           "lane": 1,
           "rank": 0,
           "tone": "accent",
-          "type": "queue"
+          "type": "queue",
+          "projectNodeId": "file:cache.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 3,
+              "endLine": 19
+            }
+          ]
         },
         {
           "id": "db",
           "label": "readProduct",
           "lane": 2,
           "rank": 0,
-          "type": "database"
+          "type": "database",
+          "projectNodeId": "file:database.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:2",
+              "line": 1,
+              "endLine": 5
+            }
+          ]
         }
       ],
       "edges": [
         {
           "source": "caller",
           "target": "cache",
-          "label": "A：缓存未命中，创建 Promise 并登记"
+          "label": "A：缓存未命中，创建 Promise 并登记",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 7,
+              "endLine": 17
+            }
+          ]
         },
         {
           "source": "cache",
           "target": "db",
-          "label": "开始一次回源读取"
+          "label": "开始一次回源读取",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 11
+            }
+          ]
         },
         {
           "source": "caller",
           "target": "cache",
-          "label": "B：发现同 Key Promise，等待已有任务"
+          "label": "B：发现同 Key Promise，等待已有任务",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 9,
+              "endLine": 10
+            }
+          ]
         },
         {
           "source": "db",
           "target": "cache",
-          "label": "返回读取结果"
+          "label": "返回读取结果",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 12,
+              "endLine": 15
+            }
+          ]
         },
         {
           "source": "cache",
           "target": "cache",
-          "label": "更新缓存，清理在途表"
+          "label": "更新缓存，清理在途表",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 13,
+              "endLine": 17
+            }
+          ]
         },
         {
           "source": "cache",
           "target": "caller",
           "label": "A 与 B 分别得到结果",
-          "dashed": true
+          "dashed": true,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 18,
+              "endLine": 18
+            }
+          ]
+        }
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 6,
+          "endLine": 19
+        },
+        {
+          "sourceId": "s:2",
+          "line": 1,
+          "endLine": 5
         }
       ]
     }

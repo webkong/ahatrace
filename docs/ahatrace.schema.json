@@ -77,6 +77,22 @@
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991
           },
+          "endLine": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "hashScope": {
+            "type": "string",
+            "enum": [
+              "file",
+              "excerpt"
+            ]
+          },
+          "originalPath": {
+            "type": "string",
+            "maxLength": 1000
+          },
           "url": {
             "type": "string",
             "maxLength": 2000
@@ -135,6 +151,47 @@
               "maxLength": 240
             }
           },
+          "sourceRefs": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "line": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "endLine": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "sourceId",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "tags": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "languageNotes": {
+            "type": "string",
+            "maxLength": 12000
+          },
           "conceptIds": {
             "default": [],
             "maxItems": 20,
@@ -187,7 +244,35 @@
             "type": "string",
             "enum": [
               "extracted",
-              "inferred"
+              "inferred",
+              "ambiguous"
+            ]
+          },
+          "originalId": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "originalEvidence": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "rationale": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "weight": {
+            "type": "number"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "forward",
+              "bidirectional",
+              "undirected"
             ]
           },
           "sourceIds": {
@@ -198,6 +283,35 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 240
+            }
+          },
+          "sourceRefs": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "line": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "endLine": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "sourceId",
+                "line"
+              ],
+              "additionalProperties": false
             }
           },
           "explanation": {
@@ -299,6 +413,35 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 240
+            }
+          },
+          "sourceRefs": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "line": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "endLine": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "sourceId",
+                "line"
+              ],
+              "additionalProperties": false
             }
           },
           "questions": {
@@ -439,6 +582,35 @@
               "maxLength": 240
             }
           },
+          "sourceRefs": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "line": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "endLine": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "sourceId",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
           "nodeIds": {
             "default": [],
             "maxItems": 100,
@@ -569,6 +741,48 @@
                     "gate"
                   ]
                 },
+                "projectNodeId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "sourceRefs": {
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sourceId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 240
+                      },
+                      "line": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "endLine": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "sourceId",
+                      "line"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "stateRole": {
+                  "type": "string",
+                  "enum": [
+                    "initial",
+                    "normal",
+                    "final"
+                  ]
+                },
                 "pos": {
                   "type": "array",
                   "prefixItems": [
@@ -687,6 +901,35 @@
                   "items": false,
                   "minItems": 2,
                   "maxItems": 2
+                },
+                "sourceRefs": {
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sourceId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 240
+                      },
+                      "line": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "endLine": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "sourceId",
+                      "line"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
@@ -694,6 +937,84 @@
                 "target",
                 "label",
                 "dashed"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "steps": {
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "body": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                "nodeIds": {
+                  "maxItems": 24,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  }
+                },
+                "edgeIndices": {
+                  "maxItems": 48,
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "sourceRefs": {
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sourceId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 240
+                      },
+                      "line": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "endLine": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "sourceId",
+                      "line"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "body",
+                "nodeIds"
               ],
               "additionalProperties": false
             }
@@ -755,6 +1076,39 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 240
+          },
+          "languageLesson": {
+            "type": "string",
+            "maxLength": 12000
+          },
+          "sourceRefs": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "line": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "endLine": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "sourceId",
+                "line"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [

@@ -25,7 +25,8 @@
     "test:e2e:production": "playwright test --config=playwright.production.config.ts",
     "test:cli": "node scripts/verify-cli.mjs",
     "skill:install": "node scripts/install-skill.mjs",
-    "test:skill": "node scripts/verify-skill.mjs"
+    "test:skill": "node scripts/verify-skill.mjs",
+    "test:archify": "tsx scripts/verify-archify.ts"
   },
   "dependencies": {
     "lucide-react": "^0.577.0",

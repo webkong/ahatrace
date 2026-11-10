@@ -12,6 +12,7 @@ import {
 import { findPath, searchNodes } from '../core/graph';
 import type { Project } from '../core/project';
 import { Empty } from './ui';
+import { edgeEvidenceLabels } from '../core/evidence';
 interface Props {
   project: Project;
   selected: string;
@@ -128,7 +129,14 @@ export function ProjectMap({ project, selected, onSelect, onPath }: Props) {
             </div>
             <svg className="graph-edges" viewBox={`0 0 800 ${height}`} aria-hidden="true">
               <defs>
-                <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                <marker
+                  id="arrow"
+                  markerWidth="8"
+                  markerHeight="8"
+                  refX="7"
+                  refY="4"
+                  orient="auto-start-reverse"
+                >
                   <path d="M 0 0 L 8 4 L 0 8 z" fill="currentColor" />
                 </marker>
               </defs>
@@ -136,7 +144,12 @@ export function ProjectMap({ project, selected, onSelect, onPath }: Props) {
                 const [sx, sy] = positions.get(e.source)!;
                 const [tx, ty] = positions.get(e.target)!;
                 const highlighted = route.some(
-                  (n, i) => n === e.source && route[i + 1] === e.target,
+                  (n, i) =>
+                    (n === e.source && route[i + 1] === e.target) ||
+                    (e.direction !== undefined &&
+                      e.direction !== 'forward' &&
+                      n === e.target &&
+                      route[i + 1] === e.source),
                 );
                 const x1 = sx + 192,
                   y1 = sy + 88,
@@ -150,9 +163,13 @@ export function ProjectMap({ project, selected, onSelect, onPath }: Props) {
                     : `M ${x1} ${y1} C ${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2} ${y2}`;
                 return (
                   <g key={e.id} className={`${highlighted ? 'highlighted' : ''} ${e.evidence}`}>
-                    <path d={d} markerEnd="url(#arrow)" />
+                    <path
+                      d={d}
+                      markerEnd={e.direction === 'undirected' ? undefined : 'url(#arrow)'}
+                      markerStart={e.direction === 'bidirectional' ? 'url(#arrow)' : undefined}
+                    />
                     <title>
-                      {e.kind} · {e.evidence === 'extracted' ? '静态提取' : '推断'}
+                      {e.kind} · {edgeEvidenceLabels[e.evidence]}
                     </title>
                   </g>
                 );

@@ -8,7 +8,9 @@ import { embedProject, scopeProject, type ShareScope } from '../core/delivery';
 import { projectContext } from '../core/context';
 import { applyLesson } from '../core/lesson';
 import { applyDiagrams } from '../core/diagrams';
-import { writeGuide } from './guide';
+import { writeGuide, checkGuide } from './guide';
+import { verifySources } from './evidence';
+import { buildReadingPlan } from '../core/reading-plan';
 import { renderMarkdown } from '../core/markdown';
 import { runExperiment } from '../core/simulation';
 import { authorExplanation } from './author';
@@ -35,6 +37,15 @@ const help = `AhaTrace（知因）— Skill 主入口，HTML 按需导出
       --mode focused              局部流程/知识点；默认 project 检查架构、流程、机制图
       --include-source            将源码正文附带在图解包（默认不含）
       --png                       附 PNG 并用于文档配图（需要本机已有 Playwright Chromium）
+  finalize <project.json> -o <新目录> --repo-root <源码根目录>
+                                  统一来源/实际字形/图文验收并附 verification.json
+      --archify-root <安装目录>     显式采用 Archify 专用编译器生成 SVG；不自动安装
+  check <图文包目录>               核对文件和交付收据的指纹
+  verify-sources <project.json> --repo-root <源码根目录>
+                                  来源新鲜度与受影响对象；不执行项目
+  plan <project.json> --audience <newcomer|experienced>
+       --question "理解任务" --background "已有基础" [-o plan.json]
+                                  根据入口与依赖提出阅读计划
   markdown <project.json> [-o notes.md]  兼容的文字快照；完整图解交付使用 guide
   simulate <singleflight|retry|ttl> [--params '{"enabled":false}']
                                   输出参数、时间帧、指标与模型假设
@@ -72,6 +83,9 @@ async function main() {
       background: { type: 'string' },
       ai: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
+      'repo-root': { type: 'string' },
+      audience: { type: 'string' },
+      'archify-root': { type: 'string' },
     },
   });
   const [command, input] = positionals;
@@ -87,6 +101,10 @@ async function main() {
     lesson: ['output', 'draft', 'replace'],
     diagram: ['output', 'draft', 'replace'],
     guide: ['output', 'mode', 'include-source', 'png'],
+    finalize: ['output', 'mode', 'include-source', 'png', 'repo-root', 'archify-root'],
+    check: [],
+    'verify-sources': ['output', 'repo-root'],
+    plan: ['output', 'audience', 'question', 'background'],
     markdown: ['output', 'concept', 'nodes', 'include-source'],
     simulate: ['output', 'params'],
     export: ['output', 'concept', 'nodes', 'include-source'],
@@ -98,7 +116,9 @@ async function main() {
   if (!input || positionals.length !== 2)
     throw new Error('请提供一个输入路径或实验名；使用 --help 查看示例');
   if (
-    ['scan', 'import', 'lesson', 'diagram', 'guide', 'export', 'explain'].includes(command) &&
+    ['scan', 'import', 'lesson', 'diagram', 'guide', 'finalize', 'export', 'explain'].includes(
+      command,
+    ) &&
     !values.output
   )
     throw new Error('请用 -o 指定输出文件');
@@ -119,7 +139,30 @@ async function main() {
     );
     return;
   }
+  if (command === 'check') {
+    console.log(JSON.stringify(await checkGuide(input), null, 2));
+    return;
+  }
   const project = importProject(parseProjectJSON(await readFile(input, 'utf8')));
+  if (command === 'verify-sources') {
+    if (!values['repo-root']) throw new Error('请用 --repo-root 指定原始扫描/导入来源根目录');
+    const checks = await verifySources(project, values['repo-root']);
+    await emit({ checks, stale: checks.filter((s) => s.status === 'stale').length });
+    if (checks.some((s) => s.status === 'stale')) process.exitCode = 1;
+    return;
+  }
+  if (command === 'plan') {
+    if (values.audience && !['newcomer', 'experienced'].includes(values.audience))
+      throw new Error('--audience 仅支持 newcomer / experienced');
+    await emit(
+      buildReadingPlan(project, {
+        audience: values.audience as 'newcomer' | 'experienced' | undefined,
+        task: values.question,
+        known: values.background,
+      }),
+    );
+    return;
+  }
   if (command === 'validate') {
     console.log(
       `校验通过：${project.title} / ${project.nodes.length} 节点 / ${project.concepts.length} 知识点`,
@@ -157,13 +200,18 @@ async function main() {
     );
     return;
   }
-  if (command === 'guide') {
+  if (command === 'guide' || command === 'finalize') {
+    if (command === 'finalize' && project.sources.length && !values['repo-root'])
+      throw new Error('finalize 需要 --repo-root 指定原始来源根目录；无来源概念材料可以省略');
     if (values.mode && !['project', 'focused'].includes(values.mode))
       throw new Error('--mode 仅支持 project / focused');
     const result = await writeGuide(project, values.output!, {
       mode: values.mode as 'project' | 'focused' | undefined,
       includeSource: values['include-source'],
       png: values.png,
+      repoRoot: values['repo-root'],
+      renderCheck: command === 'finalize',
+      archifyRoot: values['archify-root'],
     });
     console.log(
       `已生成图文指南 → ${result.guide}（${result.diagrams} 张 SVG${values.png ? ' + PNG' : ''}；HTML 按需导出）`,

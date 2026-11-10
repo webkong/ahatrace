@@ -1,4 +1,5 @@
 import { validateProject, type Project } from './project';
+import { diagramSourceRefs } from './evidence';
 export type ShareScope =
   { kind: 'project' } | { kind: 'concept'; id: string } | { kind: 'path'; nodeIds: string[] };
 export function scopeProject(project: Project, scope: ShareScope, includeSource = false): Project {
@@ -41,6 +42,11 @@ export function scopeProject(project: Project, scope: ShareScope, includeSource 
         d.nodeIds.every((id) => nodeIds.has(id)) &&
         d.conceptIds.every((id) => conceptIds.has(id)),
     );
+    // Keep an illustration intact; optional project links outside the shared graph are removed.
+    // Its precise source ranges still travel with the illustration.
+    for (const diagram of p.diagrams)
+      for (const node of diagram.nodes)
+        if (node.projectNodeId && !nodeIds.has(node.projectNodeId)) delete node.projectNodeId;
     p.tour = p.tour
       .map((t) => ({
         ...t,
@@ -52,14 +58,18 @@ export function scopeProject(project: Project, scope: ShareScope, includeSource 
   }
   const refs = new Set([
     ...p.nodes.flatMap((n) => n.sourceIds),
+    ...p.nodes.flatMap((n) => (n.sourceRefs ?? []).map((r) => r.sourceId)),
     ...p.edges.flatMap((e) => e.sourceIds),
+    ...p.edges.flatMap((e) => (e.sourceRefs ?? []).map((r) => r.sourceId)),
     ...p.concepts.flatMap((c) => c.sourceIds),
+    ...p.concepts.flatMap((c) => (c.sourceRefs ?? []).map((r) => r.sourceId)),
+    ...p.tour.flatMap((t) => (t.sourceRefs ?? []).map((r) => r.sourceId)),
     ...(p.diagrams ?? []).flatMap((d) => d.sourceIds),
+    ...p.diagrams.flatMap((d) => diagramSourceRefs(d).map((r) => r.sourceId)),
   ]);
   p.sources = p.sources
     .filter((s) => refs.has(s.id))
     .map((s) => ({ ...s, content: includeSource ? s.content : '' }));
-  p.nodes = p.nodes.map(({ originalId: _original, ...node }) => node);
   if (!includeSource)
     p.warnings = [...p.warnings, '分享者未嵌入源文件正文；来源路径和 hash 仍可用于对照。'];
   return validateProject(p);

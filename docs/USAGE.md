@@ -19,7 +19,7 @@ npm run skill:install
 交付包含架构、流程和关键机制配图的理解指南。
 ```
 
-默认流程不需要构建、网页或额外模型密钥。当前 Agent 负责阅读来源、选择图解形式并组织讲解；工具负责扫描、范围提取、布局渲染、实验、校验及文件输出。完整项目默认交付 guide.md、diagrams/*.svg、project.json，HTML 仍按需。
+默认流程不需要构建、网页或额外模型密钥。当前 Agent 负责阅读来源、选择图解形式并组织讲解；工具负责扫描、范围提取、布局渲染、实验、校验及文件输出。完整项目默认交付 guide.md、diagrams/*.svg、project.json 和 verification.json，HTML 仍按需。正式 finalize 使用已有 Chromium 在后台验收，不需用户打开页面；无浏览器时可用 guide 兼容导出，收据明确跳过实际字形检查。
 
 其他安装位置：`npm run skill:install -- --agent claude-code`、`--agent agents`（通用 `~/.agents/skills`），或 `--target /技能父目录`。安装器对同一来源幂等，不覆盖其他同名目录。卸载时使用同一组位置参数加 `--uninstall`，只删除本项目链接。
 
@@ -88,7 +88,8 @@ npm run cli -- context .local/project.json --from file:main.ts --to file:databas
 npm run cli -- lesson .local/project.json --draft .local/lesson.json -o .local/learned.json
 npm run cli -- diagram .local/learned.json --draft .local/diagrams.json -o .local/visual.json
 npm run cli -- validate .local/visual.json
-npm run cli -- guide .local/visual.json -o .local/project-guide
+npm run cli -- finalize .local/visual.json --repo-root /原扫描根目录 -o .local/project-guide
+npm run cli -- check .local/project-guide
 # 单知识点/局部链路：--mode focused；需要 PNG 时：--png
 
 # 在对话中对比实验，不必打开阅读器
@@ -110,7 +111,11 @@ context 默认只含来源元数据；`--include-source` 每来源至多 3000 �
 
 Agent 按[图解契约](../skills/ahatrace/references/visual-authoring.md) 创作结构化草稿，用 diagram 合并；重复 ID 需显式 --replace。受控 SVG 支持自由构图、语义节点、边界分组、主链路和几何检查，不接受任意 SVG/HTML。旧材料没有 diagrams 仍可读取，但完整 guide 会要求补图。
 
-guide 先校验并渲染所有图，再发布整个目录；已有目录不覆盖。SVG 默认无需浏览器。--png 使用本机已有 Playwright Chromium，额外保留 PNG，指南引用 PNG，不下载浏览器、不生成 HTML。成品检查必须查看实际图片，确认字形边界、连线、标签与来源语义；JSON 通过不等于图清楚。
+finalize 依次检查契约、来源、几何、实际字形和配图引用，最后发布整个新目录。--repo-root 必须是原始扫描根目录：例如 scan ./src，核验时也指向 ./src。发现来源过期即停止并列出受影响对象；缺少 hash 的来源为 unverified。--png 额外保留 PNG 并用于指南配图。后台验收需要本机已有 Playwright Chromium，断网、禁用脚本，不打开阅读器或自动安装浏览器。guide 是无浏览器兼容路径，verification.json 中明确 browser=skipped。已有目录均不覆盖。
+
+check 核对收据与产物 SHA256，发现缺失或改动会失败。收据是本次机器检查记录，没有签名，也不证明内容语义或来源可信。仍需用 verify-sources 重新核验当前仓库。可选 --archify-root 使用完整本地 Archify 的四种专用编译器；图型与限制见[图解契约](../skills/ahatrace/references/visual-authoring.md)。HTML 阅读器继续使用内置渲染。
+
+可选 steps 将讲解与图中对象、边和来源范围绑定；在 Markdown 中逐步展开，在 HTML 中双向定位。plan --audience newcomer 或 experienced --question "任务" 按入口和依赖提出不同阅读计划，当前是结构启发式，语义取舍仍由 Agent 核实。成品检查必须查看实际图片，确认字形边界、连线、标签与来源语义；JSON 通过不等于图清楚。
 
 ## 3. 导入格式
 
@@ -124,21 +129,22 @@ guide 先校验并渲染所有图，再发布整个目录；已有目录不覆�
 
 示例：`examples/imports/understand-anything.json`。
 
-| 字段                                     | 用途               |
-| ---------------------------------------- | ------------------ |
-| `project.name/description/gitCommitHash` | 项目信息与版本     |
-| `nodes[].id/name/type/summary/filePath`  | 节点与来源路径     |
-| `layers[].name/nodeIds`                  | 结构分层           |
-| `edges[].source/target/type/confidence`  | 有向关系与证据标签 |
-| `tour[].title/description/nodeIds`       | 阅读导览           |
+| 字段                                                    | 用途               |
+| ------------------------------------------------------- | ------------------ |
+| `project.name/description/gitCommitHash`                | 项目信息与版本     |
+| `nodes[].id/name/type/summary/filePath`                 | 节点与来源路径     |
+| `layers[].name/nodeIds`                                 | 结构分层           |
+| `edges[].source/target/type/confidence`                 | 有向关系与证据标签 |
+| `tour[].order/title/description/nodeIds/languageLesson` | 排序导览与语言课   |
+| `nodes[].tags/languageNotes`                            | 标签与语言知识     |
 
 ### Graphify node-link 风格
 
 示例：`examples/imports/graphify.json`。读取顶层 `nodes`，以及 `edges` 或 `links`。节点接受 `name/label`、`summary/description`、`type/kind`、`filePath/file_path/source_file/file`；关系端点接受 ID 或 `{id}`。项目元数据读取 `graph.name/description/revision`，分组接受 `community/layer`。
 
-只有 `confidence/evidence/origin` 中对应值明确为 `EXTRACTED`（大小写不敏感）时标为提取关系，其余保守视为推断。数值权重不会转换为正确概率。
+优先使用成对 `_src/_tgt` 兼容 Graphify 旧方向，缺一项即拒绝；其他材料使用 source/target。EXTRACTED 为静态提取，AMBIGUOUS 明确标为歧义，其他标签保守视为推断并保留原值。保留 rationale、source_location（L42 或 L42-L50）、关系原 ID、weight 与 direction；双向/无向关系按其语义展示和查询。数值权重不是正确概率。
 
-两个导入器都只转换列出的常见字段，不拉取远程仓库、不补全原文件、不把普通图节点自动解释为知识点。原始 ID 保留在材料的 `originalId`；导出分享时移除该字段。损坏边直接报错；导览中无法映射的节点不导入，不据此猜测目标。
+两个导入器都只转换列出的常见字段，不拉取远程仓库、不补全原文件、不把普通图节点自动解释为知识点。节点与关系的原始 ID 保留为 originalId，分享继续保留。UA 的 Tour.order、languageLesson、节点 tags/languageNotes 均保留；损坏边或导览悬空引用直接报错。未知字段逐类输出未映射诊断。外部来源绝对路径另存 originalPath，只作为外部索引，不自动读取；未附原始快照/hash 时核验为 unverified。
 
 ## 4. 创作一个知识点
 
@@ -242,9 +248,10 @@ node --env-file=.env.local --import tsx src/node/cli.ts explain \
 默认保存图文指南和可编辑 JSON；需要参数滑块、图谱点击或离线分享时才构建 HTML。markdown 保留为兼容的文字快照，不代替默认图解交付。
 
 ```bash
-npm run cli -- guide .local/visual.json -o .local/project-guide
+npm run cli -- finalize .local/visual.json --repo-root /原扫描根目录 -o .local/project-guide
+npm run cli -- check .local/project-guide
 # 局部讲解先准备相应图解
-npm run cli -- guide .local/topic-visual.json --mode focused -o .local/topic-guide
+npm run cli -- finalize .local/topic-visual.json --repo-root /原扫描根目录 --mode focused -o .local/topic-guide
 npm run build
 npm run cli -- export .local/learned.json -o .local/guide.html
 ```

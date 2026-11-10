@@ -68,3 +68,20 @@ Skill 验收在独立的中文/空格路径中安装最小运行时，清除模�
 本地自动化使用 macOS、Node.js 24 和桌面 Chromium；没有据此证明所有宿主 Agent 的自动发现、任意问题的生成质量、Windows 权限行为、Safari/Firefox 或移动真机兼容。GitHub runner 的支持范围以实际 CI 为准。
 
 测试不代表独立专家内容审核、真实学习增益、大仓库性能、完整调用图、动态依赖或真实支付/分布式缓存行为已验证。真实模型协议与费用也不在本地 mock 的证明范围内。
+
+## 统一交付与外部编译器回归
+
+`npm run check` 的核心/Node 测试不要求浏览器。新增覆盖旧 Graphify 方向、歧义/原因/来源范围、UA 排序与语言课、未知字段诊断、精确来源跨范围保留、入口阅读计划、文件/片段新鲜度、软链接越界，以及交付收据篡改与过期材料拒绝发布。
+
+浏览器套件另用真实 Chromium 执行 finalize 和 PNG，检查变换后的文字边界、配图与收据，并验证步骤和图内对象双向联动、键盘选择和窄屏。跨目录 Skill 回归检测本机 Chromium：存在时运行严格 finalize/check 与来源变更拒绝；缺少时只运行兼容 guide 并在收据记录跳过。`npm run test:skill -- --require-browser` 要求严格验收，缺浏览器直接失败；CI 浏览器任务使用此模式。
+
+可选原生 Archify 回归需要安装者明确提供完整本地目录，不会下载运行时：
+
+```bash
+npm run test:archify -- --engine-root /本地安装/archify
+# 可用 -o 指定不存在的结果目录
+```
+
+此命令以同一份真实缓存源码教学材料生成 architecture/flow/sequence/state 的内置与原生两版图文包，执行来源、实际字形和收据检查，保留 PNG、SVG、原生输入与 check.json 于 `.local/verification/`。状态图输入为 `examples/cache-task-state.json`。适配参考固定提交记录在结果中，安装目录的实际版本由使用者管理；需要目视核对正文、主链路、分支和原生自调用注释，不把机器检查等同于审美或语义审查。
+
+Graphify 多语言引擎、评分/多义检索、增量重建和 UA 完整语义分析尚未实现，不计入上述验收。

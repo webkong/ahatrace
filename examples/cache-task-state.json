@@ -1,0 +1,82 @@
+{
+  "diagrams": [
+    {
+      "id": "cache-task-lifecycle",
+      "title": "回源任务结束后，为什么不会永久留在在途表？",
+      "question": "成功与失败怎样共同到达清理阶段？",
+      "conclusion": "同一 Promise 的成功和失败都会经过 finally，删除在途条目；这里只描述单进程机制。",
+      "explanation": "根据 cache.ts 中 then/finally 的组织绘制状态图。成功时先写缓存；失败时不执行 then 的写缓存，但仍执行 finally。这里没有运行时追踪，不能据此证明业务系统不存在其他内存泄漏。",
+      "role": "mechanism",
+      "kind": "state",
+      "evidence": "inferred",
+      "sourceIds": ["s:1"],
+      "sourceRefs": [{ "sourceId": "s:1", "line": 11, "endLine": 18 }],
+      "nodeIds": ["file:cache.ts"],
+      "conceptIds": ["singleflight"],
+      "lanes": ["成功链路", "失败分支"],
+      "mainPath": ["pending", "resolved", "cleaned"],
+      "nodes": [
+        {
+          "id": "pending",
+          "label": "等待回源",
+          "type": "queue",
+          "lane": 0,
+          "rank": 0,
+          "stateRole": "initial",
+          "pos": [20, 60],
+          "width": 200
+        },
+        {
+          "id": "resolved",
+          "label": "成功写缓存",
+          "type": "database",
+          "lane": 0,
+          "rank": 1,
+          "pos": [370, 60],
+          "width": 200
+        },
+        {
+          "id": "cleaned",
+          "label": "清理在途条目",
+          "type": "backend",
+          "lane": 0,
+          "rank": 2,
+          "stateRole": "final",
+          "pos": [720, 60],
+          "width": 200
+        },
+        {
+          "id": "rejected",
+          "label": "读取失败",
+          "type": "backend",
+          "tone": "danger",
+          "lane": 1,
+          "rank": 1,
+          "pos": [370, 270],
+          "width": 200
+        }
+      ],
+      "edges": [
+        {
+          "source": "pending",
+          "target": "resolved",
+          "label": "读取成功",
+          "sourceRefs": [{ "sourceId": "s:1", "line": 12, "endLine": 15 }]
+        },
+        {
+          "source": "resolved",
+          "target": "cleaned",
+          "label": "finally",
+          "sourceRefs": [{ "sourceId": "s:1", "line": 16 }]
+        },
+        { "source": "pending", "target": "rejected", "label": "Promise 拒绝" },
+        {
+          "source": "rejected",
+          "target": "cleaned",
+          "label": "仍执行 finally",
+          "sourceRefs": [{ "sourceId": "s:1", "line": 16 }]
+        }
+      ]
+    }
+  ]
+}

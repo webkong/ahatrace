@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
+import { chromium } from '@playwright/test';
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -168,7 +169,16 @@ try {
   const referenceProject = JSON.parse(
     await readFile(path.join(root, 'examples/cache-project.ahatrace.json'), 'utf8'),
   );
+  const remapRef = (ref) => ({
+    ...ref,
+    sourceId: project.sources.find(
+      (s) => s.path === referenceProject.sources.find((s) => s.id === ref.sourceId).path,
+    ).id,
+  });
   for (const diagram of diagramDraft.diagrams) {
+    if (diagram.sourceRefs) diagram.sourceRefs = diagram.sourceRefs.map(remapRef);
+    for (const item of [...diagram.nodes, ...diagram.edges, ...(diagram.steps ?? [])])
+      if (item.sourceRefs) item.sourceRefs = item.sourceRefs.map(remapRef);
     diagram.sourceIds = diagram.sourceIds.map((id) => {
       const sourcePath = referenceProject.sources.find((source) => source.id === id).path;
       return project.sources.find((source) => source.path === sourcePath).id;
@@ -204,6 +214,55 @@ try {
   checks.push(
     'scan, scoped context, host-authored lesson and diagrams produce a visual Markdown package with three actual SVG illustrations, without HTML, browser or model configuration; existing package is preserved',
   );
+  const sourceChecks = JSON.parse(
+    await cli(['verify-sources', '.ahatrace/visual.json', '--repo-root', 'src']),
+  );
+  assert.ok(sourceChecks.checks.every((s) => s.status === 'current'));
+  const readingPlan = JSON.parse(
+    await cli([
+      'plan',
+      '.ahatrace/visual.json',
+      '--audience',
+      'experienced',
+      '--question',
+      '核实缓存边界',
+    ]),
+  );
+  assert.ok(readingPlan.steps.some((s) => s.description.includes('核实缓存边界')));
+  let browserAvailable = true;
+  try {
+    await access(chromium.executablePath());
+  } catch {
+    browserAvailable = false;
+  }
+  if (process.argv.includes('--require-browser'))
+    assert.ok(browserAvailable, 'Strict Skill regression requires installed Chromium');
+  if (browserAvailable) {
+    await cli([
+      'finalize',
+      '.ahatrace/visual.json',
+      '--repo-root',
+      'src',
+      '-o',
+      '.ahatrace/finalized',
+    ]);
+    const receipt = await json('finalized/verification.json');
+    assert.ok(receipt.stages.every((s) => s.status === 'passed'));
+    assert.equal(JSON.parse(await cli(['check', '.ahatrace/finalized'])).ok, true);
+    await writeFile(path.join(target, 'src/cache.ts'), '// changed after analysis\n');
+    await cli(
+      ['finalize', '.ahatrace/visual.json', '--repo-root', 'src', '-o', '.ahatrace/stale'],
+      1,
+    );
+    await assert.rejects(access(output('stale')));
+    await cp(path.join(root, 'examples/cache-service/cache.ts'), path.join(target, 'src/cache.ts'));
+    checks.push(
+      'strict finalize runs installed Chromium offline, binds all files to a receipt, and rejects source drift',
+    );
+  } else
+    checks.push(
+      'strict finalize skipped: Chromium is not installed; compatibility guide records browser=skipped',
+    );
   const a = JSON.parse(
     await cli(['simulate', 'singleflight', '--params', '{"concurrency":60,"enabled":true}']),
   );
