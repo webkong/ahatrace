@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { diagramSchema, validateDiagrams } from './diagram-schema';
+import { layoutDiagram } from './diagram-layout';
 
 const id = z.string().min(1).max(240);
 const text = z.string().min(1).max(12000);
@@ -83,6 +85,7 @@ export const projectSchema = z.object({
     )
     .max(8000),
   concepts: z.array(conceptSchema).max(100),
+  diagrams: z.array(diagramSchema).max(30).default([]),
   tour: z
     .array(
       z.object({
@@ -121,6 +124,7 @@ export function validateProject(input: unknown): Project {
     ['来源', p.sources],
     ['概念', p.concepts],
     ['导览', p.tour],
+    ['图解', p.diagrams],
   ] as const)
     unique(
       items.map((x) => x.id),
@@ -173,6 +177,14 @@ export function validateProject(input: unknown): Project {
     check(t.nodeIds, nodes, '导览节点');
     if (t.conceptId) check([t.conceptId], concepts, '导览知识点');
   }
+  for (const diagram of p.diagrams) {
+    check(diagram.sourceIds, sources, '图解来源');
+    check(diagram.nodeIds, nodes, '图解节点');
+    check(diagram.conceptIds, concepts, '图解知识点');
+  }
+  validateDiagrams(p);
+  // Reject invalid geometry at every input boundary, before the reader renders it.
+  for (const diagram of p.diagrams) layoutDiagram(diagram);
   return p;
 }
 

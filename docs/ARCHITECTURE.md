@@ -39,7 +39,9 @@ flowchart LR
   P --> A[显式 AI 创作]
   A --> V
   P --> C[分享范围裁剪]
-  C --> M[Markdown / 对话]
+  C --> D[图解布局与 SVG 渲染]
+  D --> M[guide.md + diagrams + JSON]
+  C --> T[兼容文字快照 / 对话]
   C --> H[单文件 HTML / JSON]
 ```
 
@@ -49,16 +51,17 @@ flowchart LR
 
 `src/core/project.ts` 是契约的权威实现，`docs/ahatrace.schema.json` 是它生成的编辑器辅助格式。
 
-| 实体     | 关键字段与语义                                                 |
-| -------- | -------------------------------------------------------------- |
-| Project  | `schemaVersion: 1`、`id`、标题、描述、版本、创建时间、来源类型 |
-| Source   | 项目内相对路径、语言、正文、SHA256、起始行、可选 HTTP(S) 链接  |
-| Node     | ID、标签、类型、层、摘要、来源引用、概念引用、可选上游原始 ID  |
-| Edge     | 起点、终点、关系类型、`extracted/inferred`、来源引用、解释     |
-| Concept  | 目标、摘要、前置、误区、分段解释、可选实验种类、来源、题目     |
-| Question | 全项目唯一 ID、题干、2–6 个选项、从 0 开始的正确答案索引、解释 |
-| Tour     | 步骤 ID、标题、说明、节点引用、可选概念引用                    |
-| Warning  | 本材料的局限、未核验内容、生成/导出说明                        |
+| 实体     | 关键字段与语义                                                                |
+| -------- | ----------------------------------------------------------------------------- |
+| Project  | `schemaVersion: 1`、`id`、标题、描述、版本、创建时间、来源类型                |
+| Source   | 项目内相对路径、语言、正文、SHA256、起始行、可选 HTTP(S) 链接                 |
+| Node     | ID、标签、类型、层、摘要、来源引用、概念引用、可选上游原始 ID                 |
+| Edge     | 起点、终点、关系类型、`extracted/inferred`、来源引用、解释                    |
+| Concept  | 目标、摘要、前置、误区、分段解释、可选实验种类、来源、题目                    |
+| Diagram  | 问题、结论、详解、图类型、证据、来源/知识点引用、语义节点、关系、边界与主链路 |
+| Question | 全项目唯一 ID、题干、2–6 个选项、从 0 开始的正确答案索引、解释                |
+| Tour     | 步骤 ID、标题、说明、节点引用、可选概念引用                                   |
+| Warning  | 本材料的局限、未核验内容、生成/导出说明                                       |
 
 ### 约束
 
@@ -89,6 +92,16 @@ JS/TS 处理相对 `import`、顶层命名 function/class/interface。同一文�
 搜索使用标签、职责和层信息进行大小写归一化的关键词匹配。有向路径用 BFS，不把边反向理解；它是图上可达性，不能证明某次请求真实经过该链路。
 
 地图采用确定性三列布局，样例使用明确的教学位置；没有力导向后台计算。默认隐藏 `contains` 关系的子节点，全部模式显示所有类型。一次绘制前 48 个匹配节点，搜索与路径仍使用全量数据。地图、长代码在自身区域内滚动。
+
+### 语义图解
+
+文件关系地图与教学图解分别服务检索和理解。Diagram 由当前 Agent 阅读依据后创作，使用 architecture/flow/mechanism 阅读角色，按内容选 architecture/flow/sequence/state/comparison 绘制形式。旧 v1 缺少 diagrams 时默认空数组。
+
+`diagram-schema.ts` 拥有结构与引用契约；`diagram-layout.ts` 拥有文字测量、节点/分组几何、端口、带距离与转弯代价的正交路由和关系标签定位；`diagram-svg.ts` 只生成受控 SVG。自由构图 pos/width 由作者按主链路安排；旧 lane/rank 仍可读取。节点语义类型决定颜色与符号，不能靠配色替代关系。标签留在关系附近，空间不足或节点碰撞会明确失败。
+
+`applyDiagrams` 合并并重验 Project，重复 ID 须显式替换。context 返回相关图解，范围裁剪仅保留引用完整的图解及图专属来源。DiagramReader 复用同一渲染器，提供切图、SVG 下载和来源定位，窄屏在图框内滚动。
+
+`src/node/guide.ts` 负责先渲染再暂存并原子发布图文包，拒绝覆盖已有目录，默认移除来源正文。可选 PNG 适配器使用已有 Chromium，在无脚本、断网环境截图；SVG 本身无需浏览器、构建或服务。完整项目至少有架构、流程、机制；focused 至少一张。
 
 ## 6. 实验模型
 
@@ -130,7 +143,7 @@ JS/TS 处理相对 `import`、顶层命名 function/class/interface。同一文�
 
 唯一 Skill 源目录是 `skills/ahatrace`，安装器链接完整目录到指定技能父目录，已有其他来源不覆盖；卸载仅移除本项目链接。运行时路径由启动器的真实文件位置解析，或用 `AHATRACE_ROOT` 显式指定，不把本机绝对路径写入可分发文件。输入输出相对路径保留调用者工作目录，只有显式 `build-html` 在运行时根目录启动构建。
 
-默认闭环不需要 dist、portable 模板或浏览器：scan/import → context → 当前 Agent 草稿 → lesson/validate → Markdown/JSON；simulate 返回确定性的指标与假设。context 默认 12 节点、上限 50，三种选择范围互斥；正文默认省略，显式读取至多每来源 3000 字符、总计 24000 字符，最多 200 条范围内关系，并标记截断。该 JSON 是局部上下文，不冒充完整 Project。
+默认闭环不需要 dist、portable 模板或浏览器：scan/import → context → 当前 Agent 讲解/图解草稿 → lesson/diagram/validate → guide.md + SVG + JSON；simulate 返回确定性的指标与假设。context 默认 12 节点、上限 50，三种选择范围互斥；正文默认省略，显式读取至多每来源 3000 字符、总计 24000 字符，最多 200 条范围内关系，并标记截断。该 JSON 是局部上下文，不冒充完整 Project。
 
 `test:skill` 在独立且含空格/中文的目录复制最小运行时，通过临时安装的完整 Skill 调用；禁止 TCP/fetch，清除额外模型配置，开始时没有任何构建/HTML。完成默认闭环后才加入阅读器源码，通过实际 build-html 入口构建并验证可选 HTML；另验复制 Skill 后通过 AHATRACE_ROOT 指定运行时。它验证命令与数据边界，不证明所有 Agent 的自动发现或自由生成质量。
 

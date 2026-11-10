@@ -11,7 +11,7 @@
 - context、simulate、markdown 默认 stdout，也支持 `-o`。stdout 为 context/simulate 的单个 JSON 或 Markdown，没有混入成功日志。
 - `markdown` 和 `export` 均支持 `--concept id` 或 `--nodes id,id`，两者互斥。概念会附带必要前置；nodes 表示节点子图，本身不保证顺序构成有向路径。
 - Markdown/HTML 默认移除来源正文，保留讲解、来源路径与 hash。`--include-source` 会附带范围内完整正文。
-- 所有文件输出原子替换；输入、参数、引用或生成失败时旧输出保留。更新同 ID 讲解需要 `lesson --replace`。
+- 单文件输出原子替换；输入、参数、引用或生成失败时旧输出保留。更新同 ID 讲解需要 `lesson --replace`。guide 生成新目录图文包，已有目录拒绝覆盖；图解字段与实际渲染验收见 [图解契约](visual-authoring.md)。
 
 ## 当前 Agent 编写讲解
 

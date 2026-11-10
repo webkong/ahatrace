@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Skill 主入口的项目与知识点理解工具，支持溯源讲解、可重复实验和按需 HTML 导出",
+  "description": "Skill 主入口的项目理解工具，默认交付架构、流程与机制图文指南，支持溯源讲解、可重复实验和按需 HTML 导出",
   "engines": {
     "node": ">=22.12.0"
   },

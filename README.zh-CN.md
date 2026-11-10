@@ -4,7 +4,9 @@
 
 [English](README.md) · [使用与创作指南](docs/USAGE.md) · [架构](docs/ARCHITECTURE.md)
 
-AhaTrace 是一个理解本地项目与技术知识点的 Agent Skill。在你正在使用的 AI 编程工具里提问，它帮助 Agent 追踪有来源的结构关系、阅读相关代码、生成讲解与迁移题，并运行可重复实验。日常在对话中完成，需要保存时输出 Markdown/JSON，需要交互或分享时再导出 HTML。
+AhaTrace 是一个理解本地项目与技术知识点的 Agent Skill。在你正在使用的 AI 编程工具里提问，它帮助 Agent 追踪有来源的结构关系、阅读相关代码、生成讲解与迁移题，并运行可重复实验。完整项目默认交付图文一体的理解指南：先看架构，再看核心流程和关键机制，每张图都有结论、讲解和源码依据。需要交互或分享页面时再导出 HTML。
+
+![图文指南的实际架构配图](docs/screenshots/diagram-guide.png)
 
 ## 快速开始
 
@@ -19,7 +21,8 @@ npm run skill:install
 
 ```text
 使用 $ahatrace 分析当前项目，找到请求入口和核心调用链，
-解释值得学习的知识点，用合适的实验验证机制，并保存 Markdown 学习文档。
+解释值得学习的知识点，用合适的实验验证机制，
+交付包含架构图、流程图和机制图的图文指南。
 ```
 
 默认流程使用当前 Agent，**无需构建 HTML、启动网页或额外模型密钥**。安装器链接完整 Skill 目录，运行时仍在本仓库，因此应保留本项目及依赖。
@@ -43,7 +46,7 @@ npm run skill:install -- --uninstall
 比较 60 个并发缓存未命中在开启、关闭 singleflight 时的结果，
 再考我一道四个独立进程的迁移题。
 
-把讲解保存为 Markdown 和可编辑 JSON。
+把讲解保存为含实际配图的 guide.md，并保留 SVG 和可编辑 JSON。
 
 导出为可以断网阅读、改参数和答题的 HTML。
 ```
@@ -58,10 +61,17 @@ npm run skill:install -- --uninstall
 npm run cli -- scan /你的项目/src -o .local/project.json
 npm run cli -- context .local/project.json --query cache --include-source
 npm run cli -- simulate singleflight --params '{"concurrency":60,"enabled":true}'
-npm run cli -- markdown .local/project.json -o .local/guide.md
+# Agent 阅读源码、写好讲解与图解草稿后
+npm run cli -- lesson .local/project.json --draft .local/lesson.json -o .local/learned.json
+npm run cli -- diagram .local/learned.json --draft .local/diagrams.json -o .local/visual.json
+npm run cli -- guide .local/visual.json -o .local/project-guide
 ```
 
 从其他项目执行时，使用 `skills/ahatrace/scripts/ahatrace.mjs` 的绝对路径。输入输出相对路径始终属于当前目标项目；`doctor` 检查运行时，`--help` 列出完整命令。
+
+默认图文包包含 `guide.md`、`diagrams/*.svg` 和 `project.json`。图解按主链路构图，使用语义类型、分组边界和贴近箭头的关系标签；扫描结果需要 Agent 阅读来源后组织成图，不能把文件节点表当架构图。创作格式见[图解契约](skills/ahatrace/references/visual-authoring.md)。
+
+`guide` 使用新目录，默认不附源码正文。单知识点可用 `--mode focused`；宿主不显示 SVG 时加 `--png`，需本机已有 Playwright Chromium。SVG 导出无需浏览器或 HTML 构建。原 `markdown` 命令继续提供兼容文字快照。
 
 ## 按需导出 HTML
 

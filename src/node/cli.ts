@@ -7,6 +7,8 @@ import { importProject } from '../core/importers';
 import { embedProject, scopeProject, type ShareScope } from '../core/delivery';
 import { projectContext } from '../core/context';
 import { applyLesson } from '../core/lesson';
+import { applyDiagrams } from '../core/diagrams';
+import { writeGuide } from './guide';
 import { renderMarkdown } from '../core/markdown';
 import { runExperiment } from '../core/simulation';
 import { authorExplanation } from './author';
@@ -27,7 +29,13 @@ const help = `AhaTrace（知因）— Skill 主入口，HTML 按需导出
       --include-source            附带每来源至多 3000 字、合计 24000 字
   lesson <project.json> --draft lesson.json -o learned.json
       --replace                   明确更新已有同 ID 知识点
-  markdown <project.json> [-o guide.md]  输出学习文档，默认不含源码
+  diagram <project.json> --draft diagrams.json -o visual.json
+      --replace                   明确更新已有同 ID 图解
+  guide <project.json> -o <新目录>   输出 guide.md、已渲染 SVG 与 project.json
+      --mode focused              局部流程/知识点；默认 project 检查架构、流程、机制图
+      --include-source            将源码正文附带在图解包（默认不含）
+      --png                       附 PNG 并用于文档配图（需要本机已有 Playwright Chromium）
+  markdown <project.json> [-o notes.md]  兼容的文字快照；完整图解交付使用 guide
   simulate <singleflight|retry|ttl> [--params '{"enabled":false}']
                                   输出参数、时间帧、指标与模型假设
   export <project.json> -o page.html 按需导出交互 HTML（先 npm run build）
@@ -58,6 +66,8 @@ async function main() {
       draft: { type: 'string' },
       replace: { type: 'boolean' },
       params: { type: 'string' },
+      mode: { type: 'string' },
+      png: { type: 'boolean' },
       question: { type: 'string' },
       background: { type: 'string' },
       ai: { type: 'boolean' },
@@ -75,6 +85,8 @@ async function main() {
     validate: [],
     context: ['output', 'query', 'nodes', 'from', 'to', 'limit', 'include-source'],
     lesson: ['output', 'draft', 'replace'],
+    diagram: ['output', 'draft', 'replace'],
+    guide: ['output', 'mode', 'include-source', 'png'],
     markdown: ['output', 'concept', 'nodes', 'include-source'],
     simulate: ['output', 'params'],
     export: ['output', 'concept', 'nodes', 'include-source'],
@@ -85,7 +97,10 @@ async function main() {
     if (!allowed[command].includes(key)) throw new Error(`${command} 不支持选项 --${key}`);
   if (!input || positionals.length !== 2)
     throw new Error('请提供一个输入路径或实验名；使用 --help 查看示例');
-  if (['scan', 'import', 'lesson', 'export', 'explain'].includes(command) && !values.output)
+  if (
+    ['scan', 'import', 'lesson', 'diagram', 'guide', 'export', 'explain'].includes(command) &&
+    !values.output
+  )
     throw new Error('请用 -o 指定输出文件');
   const emit = async (value: unknown, markdown = false) => {
     const content = markdown ? String(value) : JSON.stringify(value, null, 2) + '\n';
@@ -128,6 +143,30 @@ async function main() {
     if (!values.draft) throw new Error('请用 --draft 提供当前 Agent 编写的讲解 JSON');
     await emit(
       applyLesson(project, parseProjectJSON(await readFile(values.draft, 'utf8')), values.replace),
+    );
+    return;
+  }
+  if (command === 'diagram') {
+    if (!values.draft) throw new Error('请用 --draft 提供当前 Agent 编写的图解 JSON');
+    await emit(
+      applyDiagrams(
+        project,
+        parseProjectJSON(await readFile(values.draft, 'utf8')),
+        values.replace,
+      ),
+    );
+    return;
+  }
+  if (command === 'guide') {
+    if (values.mode && !['project', 'focused'].includes(values.mode))
+      throw new Error('--mode 仅支持 project / focused');
+    const result = await writeGuide(project, values.output!, {
+      mode: values.mode as 'project' | 'focused' | undefined,
+      includeSource: values['include-source'],
+      png: values.png,
+    });
+    console.log(
+      `已生成图文指南 → ${result.guide}（${result.diagrams} 张 SVG${values.png ? ' + PNG' : ''}；HTML 按需导出）`,
     );
     return;
   }

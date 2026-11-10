@@ -4,7 +4,9 @@
 
 [简体中文](README.zh-CN.md) · [Usage guide / 使用指南](docs/USAGE.md) · [Architecture](docs/ARCHITECTURE.md)
 
-AhaTrace is an agent skill for understanding local projects and technical concepts. Ask your coding agent a question; it traces source-backed relationships, explains the mechanism, and runs repeatable experiments. Keep the answer in the conversation, save Markdown or JSON, or export interactive HTML when you need it.
+AhaTrace is an agent skill for understanding local projects and technical concepts. Ask your coding agent a question; it traces source-backed relationships, explains the mechanism, and runs repeatable experiments. A complete project analysis delivers an illustrated guide: architecture, core flow, and mechanism diagrams, with source-backed explanations and verification. Interactive HTML is available on demand.
+
+![Rendered architecture from the illustrated guide](docs/screenshots/diagram-guide.png)
 
 ## Quick start
 
@@ -20,7 +22,7 @@ Open a new agent session in the project you want to understand:
 ```text
 Use $ahatrace to find the request entry point and trace the core call chain.
 Explain the relevant concepts with source references and test the mechanism
-with a suitable experiment. Save a Markdown guide.
+with a suitable experiment. Deliver an illustrated guide with rendered diagrams.
 ```
 
 The default workflow uses your current agent. It needs no HTML build, web server, or separate model API key. Keep the AhaTrace checkout and its dependencies: the installed skill links to this runtime.
@@ -42,7 +44,9 @@ It preserves unrelated skills. For a custom installation, use the same destinati
 - Follow directed relationships with evidence labels and source references.
 - Create explanations, misconceptions, prerequisites, and transfer questions.
 - Compare deterministic singleflight, retry/idempotency, and TTL jitter experiments.
-- Save editable JSON and Markdown; export a self-contained HTML reader on demand.
+- Deliver `guide.md`, rendered `diagrams/*.svg`, and editable `project.json`; optionally add PNG previews.
+- Compose diagrams around the main path, semantic types, boundaries, and readable relationship labels.
+- Export a self-contained HTML reader on demand.
 
 ```text
 Use $ahatrace to explain the login flow and cite the source files.
@@ -61,10 +65,15 @@ From the AhaTrace checkout:
 npm run cli -- scan /path/to/project/src -o .local/project.json
 npm run cli -- context .local/project.json --query cache --include-source
 npm run cli -- simulate singleflight --params '{"concurrency":60,"enabled":true}'
-npm run cli -- markdown .local/project.json -o .local/guide.md
+# After the agent authors explanations and diagrams:
+npm run cli -- lesson .local/project.json --draft .local/lesson.json -o .local/learned.json
+npm run cli -- diagram .local/learned.json --draft .local/diagrams.json -o .local/visual.json
+npm run cli -- guide .local/visual.json -o .local/project-guide
 ```
 
 From another project, use the absolute path to `skills/ahatrace/scripts/ahatrace.mjs`. Relative inputs and outputs belong to your current directory; `doctor` checks the runtime and `--help` lists commands.
+
+The agent reads the relevant source before authoring diagram semantics and placement; scanning alone does not produce an architecture. See the [diagram contract](skills/ahatrace/references/visual-authoring.md). `guide` writes a new directory and omits source bodies by default. For a focused topic, use `--mode focused`; `--png` adds previews using an already installed Playwright Chromium. SVG output needs no browser, web server, or HTML build. The legacy `markdown` command remains a text snapshot.
 
 ## Optional HTML reader
 

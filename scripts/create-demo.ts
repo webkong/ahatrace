@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto';
 import { scanRepository } from '../src/node/scanner';
 import { conceptCatalog } from '../src/content/concepts';
 import { validateProject } from '../src/core/project';
-const p = await scanRepository('examples/cache-service');
+import { applyDiagrams } from '../src/core/diagrams';
+let p = await scanRepository('examples/cache-service');
 p.title = '一条请求的缓存之旅';
 p.description =
   '从 API 到缓存、从在途任务到数据库，用真实代码和三个交互实验，理解并发、重试与过期。';
@@ -65,6 +66,7 @@ p.tour = [
 p.warnings = [
   '这是可核查的教学样例，源码在 examples/cache-service；数据库和实验时间均为示意，不代表生产实测。',
 ];
+p = applyDiagrams(p, JSON.parse(await readFile('examples/cache-diagrams.json', 'utf8')));
 await writeFile(
   'examples/cache-project.ahatrace.json',
   JSON.stringify(validateProject(p), null, 2) + '\n',

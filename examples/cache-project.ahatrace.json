@@ -501,6 +501,379 @@
       ]
     }
   ],
+  "diagrams": [
+    {
+      "id": "cache-architecture",
+      "title": "商品读取：入口、策略与数据源",
+      "question": "先看职责与边界，再进入函数细节。",
+      "conclusion": "API 负责组合读取与重试，缓存层合并同 Key 的在途读取，数据库层负责实际回源。",
+      "explanation": "模块图依据 examples/cache-service 的调用组织。重试、同 Key 合并和 TTL 分别处理不同问题；这里的数据库是教学用模拟，不是生产数据库。",
+      "role": "architecture",
+      "kind": "architecture",
+      "evidence": "inferred",
+      "theme": "dark",
+      "sourceIds": [
+        "s:3",
+        "s:0",
+        "s:1",
+        "s:2"
+      ],
+      "nodeIds": [
+        "file:main.ts",
+        "file:api.ts",
+        "file:cache.ts",
+        "file:database.ts"
+      ],
+      "conceptIds": [],
+      "lanes": [
+        "请求入口",
+        "读取策略",
+        "数据源"
+      ],
+      "mainPath": [
+        "entry",
+        "api",
+        "cache",
+        "db"
+      ],
+      "groups": [
+        {
+          "id": "strategy",
+          "label": "读取策略 · examples/cache-service",
+          "nodeIds": [
+            "api",
+            "cache"
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "entry",
+          "label": "handleRequest",
+          "detail": "接收商品 ID 并返回结果",
+          "lane": 0,
+          "rank": 0,
+          "tone": "default",
+          "type": "frontend",
+          "pos": [
+            20,
+            80
+          ],
+          "width": 220
+        },
+        {
+          "id": "api",
+          "label": "getProduct",
+          "detail": "组合缓存读取与退避重试",
+          "lane": 1,
+          "rank": 0,
+          "tone": "accent",
+          "type": "backend",
+          "pos": [
+            360,
+            80
+          ],
+          "width": 230
+        },
+        {
+          "id": "cache",
+          "label": "同 Key 读取合并",
+          "detail": "进程内共享 Promise",
+          "lane": 1,
+          "rank": 1,
+          "tone": "accent",
+          "type": "backend",
+          "pos": [
+            360,
+            300
+          ],
+          "width": 230
+        },
+        {
+          "id": "db",
+          "label": "readProduct",
+          "detail": "教学用模拟数据库",
+          "lane": 2,
+          "rank": 1,
+          "tone": "default",
+          "type": "database",
+          "pos": [
+            790,
+            300
+          ],
+          "width": 220
+        }
+      ],
+      "edges": [
+        {
+          "source": "entry",
+          "target": "api",
+          "label": "商品 ID",
+          "dashed": false
+        },
+        {
+          "source": "api",
+          "target": "cache",
+          "label": "缓存读取 + 退避重试",
+          "dashed": false
+        },
+        {
+          "source": "cache",
+          "target": "db",
+          "label": "未命中时回源",
+          "dashed": false
+        }
+      ]
+    },
+    {
+      "id": "cache-read-flow",
+      "title": "一次读取的三条路径",
+      "question": "一次 loadSingleflight 调用会走哪条路径？",
+      "conclusion": "缓存命中直接返回；未命中且有同 Key 在途任务则等待；两者都没有才新建回源任务。",
+      "explanation": "按 loadSingleflight 的检查顺序阅读。新建任务必须先登记在途表；完成时写缓存，并在 finally 中清理在途状态。共享只发生在当前进程与相同 Key。",
+      "role": "flow",
+      "kind": "flow",
+      "evidence": "inferred",
+      "theme": "dark",
+      "sourceIds": [
+        "s:1"
+      ],
+      "nodeIds": [
+        "file:cache.ts"
+      ],
+      "conceptIds": [
+        "singleflight"
+      ],
+      "lanes": [
+        "检查与创建",
+        "返回或等待"
+      ],
+      "mainPath": [
+        "cache",
+        "flight",
+        "create",
+        "result"
+      ],
+      "groups": [],
+      "nodes": [
+        {
+          "id": "cache",
+          "label": "1. 检查有效缓存",
+          "detail": "",
+          "lane": 0,
+          "rank": 0,
+          "tone": "default",
+          "type": "gate",
+          "pos": [
+            20,
+            60
+          ],
+          "width": 240
+        },
+        {
+          "id": "hit",
+          "label": "返回缓存值",
+          "detail": "",
+          "lane": 1,
+          "rank": 0,
+          "tone": "accent",
+          "type": "backend",
+          "pos": [
+            520,
+            60
+          ],
+          "width": 240
+        },
+        {
+          "id": "flight",
+          "label": "2. 检查同 Key 在途任务",
+          "detail": "",
+          "lane": 0,
+          "rank": 1,
+          "tone": "default",
+          "type": "gate",
+          "pos": [
+            20,
+            250
+          ],
+          "width": 240
+        },
+        {
+          "id": "wait",
+          "label": "等待已有 Promise",
+          "detail": "",
+          "lane": 1,
+          "rank": 1,
+          "tone": "accent",
+          "type": "queue",
+          "pos": [
+            520,
+            250
+          ],
+          "width": 240
+        },
+        {
+          "id": "create",
+          "label": "创建并登记回源任务",
+          "detail": "成功写缓存 · finally 清理在途表",
+          "lane": 0,
+          "rank": 2,
+          "tone": "default",
+          "type": "backend",
+          "pos": [
+            20,
+            440
+          ],
+          "width": 240
+        },
+        {
+          "id": "result",
+          "label": "返回本次读取结果",
+          "detail": "",
+          "lane": 1,
+          "rank": 2,
+          "tone": "accent",
+          "type": "backend",
+          "pos": [
+            520,
+            440
+          ],
+          "width": 240
+        }
+      ],
+      "edges": [
+        {
+          "source": "cache",
+          "target": "hit",
+          "label": "命中且未过期",
+          "dashed": false
+        },
+        {
+          "source": "cache",
+          "target": "flight",
+          "label": "未命中",
+          "dashed": false,
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        },
+        {
+          "source": "flight",
+          "target": "wait",
+          "label": "已有任务",
+          "dashed": false
+        },
+        {
+          "source": "flight",
+          "target": "create",
+          "label": "没有任务",
+          "dashed": false,
+          "sourceSide": "bottom",
+          "targetSide": "top"
+        },
+        {
+          "source": "create",
+          "target": "result",
+          "label": "返回结果",
+          "dashed": false
+        }
+      ]
+    },
+    {
+      "id": "shared-promise-sequence",
+      "title": "Singleflight：共享在途 Promise",
+      "question": "singleflight 合并的是同一个 Key 的在途工作。",
+      "conclusion": "后到的调用者等待同一个 Promise；独立进程没有共享这份内存状态。",
+      "explanation": "这是源码机制的教学时序，不是生产抓取。A 建立在途任务之后，B 才能复用它；两次调用分别收到同一次读取的结果。失败后也要清理，才能让后续调用重试。",
+      "role": "mechanism",
+      "kind": "sequence",
+      "evidence": "inferred",
+      "theme": "dark",
+      "sourceIds": [
+        "s:1",
+        "s:2"
+      ],
+      "nodeIds": [
+        "file:cache.ts"
+      ],
+      "conceptIds": [
+        "singleflight"
+      ],
+      "lanes": [
+        "调用者",
+        "缓存 / inFlight",
+        "数据库"
+      ],
+      "mainPath": [],
+      "groups": [],
+      "nodes": [
+        {
+          "id": "caller",
+          "label": "调用 A 与调用 B",
+          "detail": "",
+          "lane": 0,
+          "rank": 0,
+          "tone": "default",
+          "type": "frontend"
+        },
+        {
+          "id": "cache",
+          "label": "进程内在途表",
+          "detail": "",
+          "lane": 1,
+          "rank": 0,
+          "tone": "accent",
+          "type": "queue"
+        },
+        {
+          "id": "db",
+          "label": "readProduct",
+          "detail": "",
+          "lane": 2,
+          "rank": 0,
+          "tone": "default",
+          "type": "database"
+        }
+      ],
+      "edges": [
+        {
+          "source": "caller",
+          "target": "cache",
+          "label": "A：缓存未命中，创建 Promise 并登记",
+          "dashed": false
+        },
+        {
+          "source": "cache",
+          "target": "db",
+          "label": "开始一次回源读取",
+          "dashed": false
+        },
+        {
+          "source": "caller",
+          "target": "cache",
+          "label": "B：发现同 Key Promise，等待已有任务",
+          "dashed": false
+        },
+        {
+          "source": "db",
+          "target": "cache",
+          "label": "返回读取结果",
+          "dashed": false
+        },
+        {
+          "source": "cache",
+          "target": "cache",
+          "label": "更新缓存，清理在途表",
+          "dashed": false
+        },
+        {
+          "source": "cache",
+          "target": "caller",
+          "label": "A 与 B 分别得到结果",
+          "dashed": true
+        }
+      ]
+    }
+  ],
   "tour": [
     {
       "id": "start",

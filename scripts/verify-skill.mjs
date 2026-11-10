@@ -162,8 +162,47 @@ try {
     '.ahatrace/with-source.md',
   ]);
   assert.ok((await readFile(output('with-source.md'), 'utf8')).includes('const inFlight'));
+  const diagramDraft = JSON.parse(
+    await readFile(path.join(root, 'examples/cache-diagrams.json'), 'utf8'),
+  );
+  const referenceProject = JSON.parse(
+    await readFile(path.join(root, 'examples/cache-project.ahatrace.json'), 'utf8'),
+  );
+  for (const diagram of diagramDraft.diagrams) {
+    diagram.sourceIds = diagram.sourceIds.map((id) => {
+      const sourcePath = referenceProject.sources.find((source) => source.id === id).path;
+      return project.sources.find((source) => source.path === sourcePath).id;
+    });
+    diagram.conceptIds = diagram.conceptIds?.length ? [draft.id] : [];
+  }
+  await writeFile(output('diagrams.json'), JSON.stringify(diagramDraft));
+  await cli([
+    'diagram',
+    '.ahatrace/learned.json',
+    '--draft',
+    '.ahatrace/diagrams.json',
+    '-o',
+    '.ahatrace/visual.json',
+  ]);
+  await cli(['guide', '.ahatrace/visual.json', '-o', '.ahatrace/package']);
+  const visualGuide = await readFile(output('package/guide.md'), 'utf8');
+  const imagePaths = [...visualGuide.matchAll(/!\[.*?\]\((diagrams\/[^)]+\.svg)\)/g)].map(
+    (match) => match[1],
+  );
+  assert.equal(imagePaths.length, 3);
+  for (const image of imagePaths) {
+    const svg = await readFile(output(`package/${image}`), 'utf8');
+    assert.ok(svg.includes('<svg') && svg.includes('<polyline') && svg.includes('<tspan'));
+    assert.ok(!/<script|<foreignObject|onload=/.test(svg));
+  }
+  assert.ok(visualGuide.indexOf('![') < visualGuide.indexOf('## 阅读路径'));
+  const packageData = await json('package/project.json');
+  assert.equal(packageData.diagrams.length, 3);
+  assert.ok(packageData.sources.every((source) => !source.content));
+  await cli(['guide', '.ahatrace/visual.json', '-o', '.ahatrace/package'], 1);
+  assert.equal(await readFile(output('package/guide.md'), 'utf8'), visualGuide);
   checks.push(
-    'scan, scoped context, source reading, host-authored lesson, validation and Markdown complete without HTML or model configuration',
+    'scan, scoped context, host-authored lesson and diagrams produce a visual Markdown package with three actual SVG illustrations, without HTML, browser or model configuration; existing package is preserved',
   );
   const a = JSON.parse(
     await cli(['simulate', 'singleflight', '--params', '{"concurrency":60,"enabled":true}']),
@@ -189,6 +228,8 @@ try {
   await writeFile(guard, 'KEEP-OUTPUT-390');
   await writeFile(output('bad-draft.json'), JSON.stringify({ ...draft, sourceIds: ['missing'] }));
   const rejected = [
+    ['guide', '.ahatrace/learned.json', '-o', '.ahatrace/guard.txt'],
+    ['guide', '.ahatrace/visual.json', '--mode', 'unknown', '-o', '.ahatrace/guard.txt'],
     [
       'lesson',
       '.ahatrace/project.json',
@@ -264,9 +305,10 @@ try {
   await cli(['build-html']);
   await access(path.join(runtime, 'dist-portable/index.html'));
   await assert.rejects(access(path.join(target, 'dist')));
-  await cli(['export', '.ahatrace/learned.json', '-o', '.ahatrace/guide.html']);
+  await cli(['export', '.ahatrace/visual.json', '-o', '.ahatrace/guide.html']);
   const html = await readFile(output('guide.html'), 'utf8');
   assert.ok(html.includes(draft.title));
+  assert.ok(html.includes('cache-architecture'));
   assert.ok(!html.includes('"content":"import { readProduct }'));
   checks.push(
     'explicit build-html builds inside runtime; optional export writes into the target project',

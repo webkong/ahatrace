@@ -30,6 +30,7 @@ import { parseProjectJSON } from '../core/project';
 import { importProject } from '../core/importers';
 import { embedProject, scopeProject, type ShareScope } from '../core/delivery';
 import { ProjectMap } from '../features/ProjectMap';
+import { DiagramReader } from '../features/DiagramReader';
 import { ConceptReader, GuidedTour, NodeReader, Sources } from '../features/Reading';
 import { ExperimentLab } from '../features/ExperimentLab';
 import { Empty, Modal } from '../features/ui';
@@ -481,6 +482,11 @@ export function App({
           <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
             {tab === 'map' && (
               <>
+                <DiagramReader
+                  key={project.id + project.createdAt}
+                  project={project}
+                  onSource={selectSource}
+                />
                 <div className="map-layout">
                   <ProjectMap
                     key={project.id + project.createdAt}

@@ -10,8 +10,9 @@ Include the affected version or commit, a minimal synthetic input, reproduction 
 
 - The scanner reads local text and limited static syntax. It does not install dependencies, import target modules, or execute target code.
 - The skill uses your current agent. Any material it reads enters that host's context and follows the host's model and data policies.
-- Raw project JSON may contain source text. Markdown and HTML sharing exports omit source bodies by default, while summaries, paths, hashes, explanations, and questions remain visible. Review them before sharing.
+- Raw project JSON may contain source text. Guide packages, Markdown and HTML sharing exports omit source bodies by default, while summaries, paths, hashes, explanations, and questions remain visible. Review them before sharing.
 - `explain --ai` explicitly sends selected context to your configured model service. Source excerpts are opt-in; metadata may still be sensitive. Keep API keys in local environment variables.
+- Diagrams use validated geometry and escaped SVG text; input cannot supply scripts, foreign markup, fonts, or remote assets. Optional PNG capture runs offline with JavaScript disabled using an existing local Chromium.
 - Imported data is validated and embedded JSON is escaped. Teaching experiments use built-in models and do not execute scripts from input material.
 - The HTML reader has no telemetry or required backend. User-selected external source links may still open network resources.
 

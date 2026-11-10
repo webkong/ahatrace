@@ -1,4 +1,5 @@
 import type { Project } from './project';
+import { evidenceLabels, roleLabels } from './diagram-schema';
 
 const text = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -10,19 +11,43 @@ function code(value: string, language: string) {
 }
 
 // 输入是经过范围裁剪的材料；是否含源码由调用方显式选择。
-export function renderMarkdown(project: Project): string {
+export function renderMarkdown(project: Project, diagramFiles?: Record<string, string>): string {
   const lines = [
     `# ${text(project.title)}`,
     text(project.description),
     `材料版本：${text(project.revision)}。关系来自静态提取或推断，不代表运行时调用轨迹。`,
   ];
+  if (diagramFiles) {
+    for (const role of ['architecture', 'flow', 'mechanism'] as const) {
+      const diagrams = project.diagrams.filter((d) => d.role === role);
+      if (!diagrams.length) continue;
+      lines.push(`## ${roleLabels[role]}`);
+      for (const diagram of diagrams) {
+        lines.push(
+          `### ${text(diagram.title)}`,
+          `**${text(diagram.question)}**`,
+          `![${text(diagram.title)}](${diagramFiles[diagram.id]})`,
+          `**读图结论：${text(diagram.conclusion)}**`,
+          text(diagram.explanation),
+          `证据类型：${evidenceLabels[diagram.evidence]}。依据：${
+            diagram.sourceIds
+              .map((id) => {
+                const source = project.sources.find((s) => s.id === id)!;
+                return `${text(source.path)}:${source.startLine}`;
+              })
+              .join('；') || '通用讲解，未关联项目来源'
+          }。`,
+        );
+      }
+    }
+  }
   if (project.tour.length) {
     lines.push('## 阅读路径');
     project.tour.forEach((step, index) =>
       lines.push(`${index + 1}. **${text(step.title)}**：${text(step.description)}`),
     );
   }
-  if (project.nodes.length) {
+  if (project.nodes.length && !diagramFiles) {
     const nodes = ['| 节点 ID | 名称 | 职责 | 来源 ID |', '| --- | --- | --- | --- |'];
     for (const node of project.nodes)
       nodes.push(
@@ -62,6 +87,7 @@ export function renderMarkdown(project: Project): string {
     lines.push(`依据来源 ID：${text(concept.sourceIds.join(', ') || '未提供，需要核实')}`);
   }
   if (project.sources.length) {
+    if (diagramFiles) lines.push('<details>\n<summary>展开源码索引与内容指纹</summary>\n');
     const sources = ['| 来源 ID | 相对路径 | 起始行 | SHA256 |', '| --- | --- | --- | --- |'];
     for (const source of project.sources)
       sources.push(
@@ -71,6 +97,7 @@ export function renderMarkdown(project: Project): string {
     for (const source of project.sources)
       if (source.content)
         lines.push(`### 源码：${text(source.path)}`, code(source.content, source.language));
+    if (diagramFiles) lines.push('</details>');
   }
   if (project.warnings.length)
     lines.push('## 材料边界', ...project.warnings.map((warning) => `- ${text(warning)}`));

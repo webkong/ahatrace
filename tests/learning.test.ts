@@ -111,6 +111,7 @@ describe('当前 Agent 创作与文档', () => {
       nodes: [],
       edges: [],
       concepts: [],
+      diagrams: [],
       tour: [],
       warnings: [],
     });

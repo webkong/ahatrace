@@ -364,6 +364,363 @@
         "additionalProperties": false
       }
     },
+    "diagrams": {
+      "default": [],
+      "maxItems": 30,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "conclusion": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "architecture",
+              "flow",
+              "mechanism"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "architecture",
+              "flow",
+              "sequence",
+              "state",
+              "comparison"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "enum": [
+              "extracted",
+              "inferred",
+              "observed"
+            ]
+          },
+          "theme": {
+            "default": "dark",
+            "type": "string",
+            "enum": [
+              "dark",
+              "light"
+            ]
+          },
+          "sourceIds": {
+            "default": [],
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            }
+          },
+          "nodeIds": {
+            "default": [],
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            }
+          },
+          "conceptIds": {
+            "default": [],
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            }
+          },
+          "lanes": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          "mainPath": {
+            "default": [],
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            }
+          },
+          "groups": {
+            "default": [],
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "nodeIds": {
+                  "minItems": 1,
+                  "maxItems": 24,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "nodeIds"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nodes": {
+            "minItems": 1,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "detail": {
+                  "default": "",
+                  "type": "string",
+                  "maxLength": 360
+                },
+                "lane": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 3
+                },
+                "rank": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 11
+                },
+                "tone": {
+                  "default": "default",
+                  "type": "string",
+                  "enum": [
+                    "default",
+                    "accent",
+                    "warning",
+                    "danger"
+                  ]
+                },
+                "type": {
+                  "default": "backend",
+                  "type": "string",
+                  "enum": [
+                    "frontend",
+                    "backend",
+                    "database",
+                    "external",
+                    "queue",
+                    "gate"
+                  ]
+                },
+                "pos": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1800
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 2400
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "width": {
+                  "type": "number",
+                  "minimum": 160,
+                  "maximum": 420
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "detail",
+                "lane",
+                "rank",
+                "tone",
+                "type"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "edges": {
+            "maxItems": 48,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "target": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "label": {
+                  "default": "",
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "dashed": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "sourceSide": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "right",
+                    "top",
+                    "bottom"
+                  ]
+                },
+                "targetSide": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "right",
+                    "top",
+                    "bottom"
+                  ]
+                },
+                "via": {
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1800
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 2400
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "labelAt": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1800
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 2400
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              },
+              "required": [
+                "source",
+                "target",
+                "label",
+                "dashed"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "question",
+          "conclusion",
+          "explanation",
+          "role",
+          "kind",
+          "evidence",
+          "theme",
+          "sourceIds",
+          "nodeIds",
+          "conceptIds",
+          "lanes",
+          "mainPath",
+          "groups",
+          "nodes",
+          "edges"
+        ],
+        "additionalProperties": false
+      }
+    },
     "tour": {
       "maxItems": 100,
       "type": "array",
@@ -431,6 +788,7 @@
     "nodes",
     "edges",
     "concepts",
+    "diagrams",
     "tour",
     "warnings"
   ],

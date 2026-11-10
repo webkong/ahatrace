@@ -1,4 +1,4 @@
 interface:
   display_name: 'AhaTrace · 知因'
-  short_description: '在当前 Agent 中理解项目、溯源讲解并运行知识点实验，按需导出 HTML'
-  default_prompt: '使用 $ahatrace 分析当前项目，解释核心调用链，提炼有源码依据的知识点，并用实验验证关键机制。'
+  short_description: '用架构图、流程图和机制图解读懂项目，默认交付图文指南，HTML 按需'
+  default_prompt: '使用 $ahatrace 分析当前项目，交付包含架构全景、核心流程和关键机制配图的理解指南，解释源码依据并验证关键机制。'

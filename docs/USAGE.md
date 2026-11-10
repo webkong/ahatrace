@@ -15,10 +15,11 @@ npm run skill:install
 
 ```text
 使用 $ahatrace 分析当前项目，解释请求入口和核心调用链，
-提炼有来源的知识点，运行合适的实验，并保存学习文档。
+提炼有来源的知识点，运行合适的实验，
+交付包含架构、流程和关键机制配图的理解指南。
 ```
 
-默认流程不需要构建、网页或额外模型密钥。当前 Agent 负责理解和讲解，工具负责扫描、范围提取、实验、校验及文件输出。
+默认流程不需要构建、网页或额外模型密钥。当前 Agent 负责阅读来源、选择图解形式并组织讲解；工具负责扫描、范围提取、布局渲染、实验、校验及文件输出。完整项目默认交付 guide.md、diagrams/*.svg、project.json，HTML 仍按需。
 
 其他安装位置：`npm run skill:install -- --agent claude-code`、`--agent agents`（通用 `~/.agents/skills`），或 `--target /技能父目录`。安装器对同一来源幂等，不覆盖其他同名目录。卸载时使用同一组位置参数加 `--uninstall`，只删除本项目链接。
 
@@ -85,8 +86,10 @@ npm run cli -- context .local/project.json --from file:main.ts --to file:databas
 
 # 当前 Agent 写好草稿后合并；草稿格式见 Skill reference
 npm run cli -- lesson .local/project.json --draft .local/lesson.json -o .local/learned.json
-npm run cli -- validate .local/learned.json
-npm run cli -- markdown .local/learned.json -o .local/guide.md
+npm run cli -- diagram .local/learned.json --draft .local/diagrams.json -o .local/visual.json
+npm run cli -- validate .local/visual.json
+npm run cli -- guide .local/visual.json -o .local/project-guide
+# 单知识点/局部链路：--mode focused；需要 PNG 时：--png
 
 # 在对话中对比实验，不必打开阅读器
 npm run cli -- simulate singleflight --params '{"concurrency":60,"enabled":true}'
@@ -100,6 +103,14 @@ context、simulate、markdown 默认写 stdout，可用 `-o` 写入文件。cont
 context 默认只含来源元数据；`--include-source` 每来源至多 3000 字符、总计 24000 字符，截断会标记。若要核对完整代码，由 Agent 读取来源文件或原始快照。simulate 只接受对应模型的范围内整数和 JSON boolean，未知参数拒绝，返回实际参数、指标、帧、结论和假设。
 
 `lesson` 接收完整 Concept 外加 `nodeIds`，原项目不变。重复 ID 默认拒绝，明确更新时加 `--replace`，节点关联按新草稿更新。结构通过不表示事实经过专家审校。契约与完整示例见 [Skill 创作参考](../skills/ahatrace/references/authoring.md)。
+
+### 图解创作与导出
+
+完整项目至少有架构全景、核心流程、关键机制三类图，单知识点至少有一张相关图。先定主链路，再布置分支、存储、返回通道与真实边界；关系标签直接显示在连线附近。不要把段落塞进重复卡片，细节放正文。
+
+Agent 按[图解契约](../skills/ahatrace/references/visual-authoring.md) 创作结构化草稿，用 diagram 合并；重复 ID 需显式 --replace。受控 SVG 支持自由构图、语义节点、边界分组、主链路和几何检查，不接受任意 SVG/HTML。旧材料没有 diagrams 仍可读取，但完整 guide 会要求补图。
+
+guide 先校验并渲染所有图，再发布整个目录；已有目录不覆盖。SVG 默认无需浏览器。--png 使用本机已有 Playwright Chromium，额外保留 PNG，指南引用 PNG，不下载浏览器、不生成 HTML。成品检查必须查看实际图片，确认字形边界、连线、标签与来源语义；JSON 通过不等于图清楚。
 
 ## 3. 导入格式
 
@@ -228,15 +239,17 @@ node --env-file=.env.local --import tsx src/node/cli.ts explain \
 
 ## 7. 导出与再编辑
 
-对话结果默认不要求 HTML。需要保存时可导出 Markdown，复用结构化内容时保留 JSON；需要参数滑块、图谱点击或离线分享时才构建 HTML。
+默认保存图文指南和可编辑 JSON；需要参数滑块、图谱点击或离线分享时才构建 HTML。markdown 保留为兼容的文字快照，不代替默认图解交付。
 
 ```bash
-npm run cli -- markdown .local/learned.json --concept my-retry-topic -o .local/topic.md
+npm run cli -- guide .local/visual.json -o .local/project-guide
+# 局部讲解先准备相应图解
+npm run cli -- guide .local/topic-visual.json --mode focused -o .local/topic-guide
 npm run build
 npm run cli -- export .local/learned.json -o .local/guide.html
 ```
 
-Skill 的 `build-html` 命令在运行时目录构建，后续 export 的相对输出仍属于目标项目。没有 HTML 模板时 export 明确失败，已有输出保留；context、lesson、simulate 和 markdown 继续可用。
+Skill 的 `build-html` 命令在运行时目录构建，后续 export 的相对输出仍属于目标项目。没有 HTML 模板时 export 明确失败，已有输出保留；context、lesson、diagram、guide、simulate 和 markdown 继续可用。
 
 网页“导出 / 分享”可选完整材料、当前概念及必要前置、已追踪路径。JSON 可再编辑和导入；HTML 是可操作阅读器。
 
@@ -256,7 +269,7 @@ npm run check
 npm run test:skill            # 跨目录安装、默认纯命令闭环、可选 HTML
 npm run test:e2e
 npm run test:e2e:production   # 使用刚构建的 dist，独立启动 4187 端口
-npm run test:cli              # 实际执行 14 条 CLI 命令，更新收据
+npm run test:cli              # 实际 CLI 命令与产物验收
 npm run demo:export
 npm run test:delivery         # 分别验收最终 HTML，更新 hash 与离线收据
 npm run format:check
@@ -284,7 +297,7 @@ npm run format:check
 | 浏览器测试提示无 Chromium  | 执行 `npx playwright install chromium`                                |
 | 4173 端口占用              | 换端口启动；跑端到端前确保 4173 上是本项目服务                        |
 
-## 9. 兼容旧版材料与配置
+## 10. 兼容旧版材料与配置
 
 旧 `$wanxing` 调用改用 `$ahatrace`。新安装器只管理 `ahatrace` 目录；如需移除旧入口，先确认 `wanxing` 是本项目的托管符号链接，只移除该链接，保留其他来源的技能。
 
@@ -293,5 +306,7 @@ npm run format:check
 优先使用 `AHATRACE_ROOT`、`AHATRACE_BASE_URL`、`AHATRACE_MODEL`、`AHATRACE_API_KEY`；对应的 `WANXING_*` 保留为读取别名，每个新变量存在时优先使用新值。运行时变量必须指向当前完整 AhaTrace 项目。默认 Skill 无需独立模型配置。
 
 同一浏览器来源、相同材料身份下，阅读器优先读取 `ahatrace:*` 记录，缺失时读取 `wanxing:*`，后续保存到新键。清除记录或修改主题后新值优先，旧键不删除。换端口、跨域或重命名本地 HTML 路径后的存储不保证迁移。
+
+旧 schemaVersion: 1 材料允许缺少 diagrams，读取时视为空数组；导出新完整项目指南前需要由 Agent 补充图解。
 
 旧导出的 HTML 自带运行时代码，可以继续打开。新导出使用 `ahatrace-data` 容器，请使用当前构建模板重新生成。

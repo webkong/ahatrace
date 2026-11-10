@@ -34,6 +34,13 @@ export function scopeProject(project: Project, scope: ShareScope, includeSource 
       .map((n) => ({ ...n, conceptIds: n.conceptIds.filter((id) => conceptIds.has(id)) }));
     p.edges = p.edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target));
     p.concepts = p.concepts.filter((c) => conceptIds.has(c.id));
+    // Keep only complete illustrations. Partial diagrams can misrepresent a flow.
+    p.diagrams = (p.diagrams ?? []).filter(
+      (d) =>
+        (d.nodeIds.length > 0 || d.conceptIds.length > 0) &&
+        d.nodeIds.every((id) => nodeIds.has(id)) &&
+        d.conceptIds.every((id) => conceptIds.has(id)),
+    );
     p.tour = p.tour
       .map((t) => ({
         ...t,
@@ -47,6 +54,7 @@ export function scopeProject(project: Project, scope: ShareScope, includeSource 
     ...p.nodes.flatMap((n) => n.sourceIds),
     ...p.edges.flatMap((e) => e.sourceIds),
     ...p.concepts.flatMap((c) => c.sourceIds),
+    ...(p.diagrams ?? []).flatMap((d) => d.sourceIds),
   ]);
   p.sources = p.sources
     .filter((s) => refs.has(s.id))
