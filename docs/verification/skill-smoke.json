@@ -1,0 +1,236 @@
+{
+  "checkedAt": "2026-11-10T07:41:09.938Z",
+  "result": "passed",
+  "commands": 30,
+  "separateModelKeys": false,
+  "initialRuntimeHasBuild": false,
+  "network": {
+    "tcpAndFetchBlocked": true,
+    "attempts": 0
+  },
+  "checks": [
+    "complete skill installation is idempotent and runnable from a different directory with spaces",
+    "scan, scoped context, source reading, host-authored lesson, validation and Markdown complete without HTML or model configuration",
+    "three deterministic experiments run with no Vite, build or HTML template; fixed parameters reproduce results",
+    "invalid references, duplicate concepts, parameter typos, conflicting scopes and absent HTML templates preserve existing output; replacement is explicit",
+    "explicit build-html builds inside runtime; optional export writes into the target project",
+    "copied skill can use an explicitly configured runtime without hardcoded paths",
+    "legacy runtime variable is accepted; the new variable takes precedence",
+    "uninstall removes only the managed link; existing unrelated skill directories are preserved"
+  ],
+  "steps": [
+    {
+      "entry": "<temp>/runtime with spaces/scripts/install-skill.mjs",
+      "arguments": ["--target", "<temp>/skill home"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/runtime with spaces/scripts/install-skill.mjs",
+      "arguments": ["--target", "<temp>/skill home"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": ["doctor"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": ["scan", "./src", "-o", ".ahatrace/project.json"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": ["context", ".ahatrace/project.json"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": ["context", ".ahatrace/project.json", "--query", "cache", "--include-source"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": [
+        "context",
+        ".ahatrace/project.json",
+        "--from",
+        "file:main.ts",
+        "--to",
+        "file:database.ts"
+      ],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": [
+        "lesson",
+        ".ahatrace/project.json",
+        "--draft",
+        ".ahatrace/lesson.json",
+        "-o",
+        ".ahatrace/learned.json"
+      ],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": ["validate", ".ahatrace/learned.json"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": ["markdown", ".ahatrace/learned.json", "-o", ".ahatrace/guide.md"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": [
+        "markdown",
+        ".ahatrace/learned.json",
+        "--concept",
+        "lesson:shared-task",
+        "--include-source",
+        "-o",
+        ".ahatrace/with-source.md"
+      ],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": [
+        "simulate",
+        "singleflight",
+        "--params",
+        "{\"concurrency\":60,\"enabled\":true}"
+      ],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": [
+        "simulate",
+        "singleflight",
+        "--params",
+        "{\"concurrency\":60,\"enabled\":false}"
+      ],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": ["simulate", "retry", "--params", "{\"idempotent\":true}"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": ["simulate", "ttl", "--params", "{\"jitter\":0}"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": ["simulate", "ttl", "--params", "{\"jitter\":0}"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": [
+        "lesson",
+        ".ahatrace/project.json",
+        "--draft",
+        ".ahatrace/bad-draft.json",
+        "-o",
+        ".ahatrace/guard.txt"
+      ],
+      "exitCode": 1
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": [
+        "lesson",
+        ".ahatrace/learned.json",
+        "--draft",
+        ".ahatrace/lesson.json",
+        "-o",
+        ".ahatrace/guard.txt"
+      ],
+      "exitCode": 1
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": ["simulate", "ttl", "--params", "{\"jiter\":5}", "-o", ".ahatrace/guard.txt"],
+      "exitCode": 1
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": [
+        "context",
+        ".ahatrace/project.json",
+        "--query",
+        "cache",
+        "--nodes",
+        "file:cache.ts",
+        "-o",
+        ".ahatrace/guard.txt"
+      ],
+      "exitCode": 1
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": ["export", ".ahatrace/learned.json", "-o", ".ahatrace/guard.txt"],
+      "exitCode": 1
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": [
+        "lesson",
+        ".ahatrace/learned.json",
+        "--draft",
+        ".ahatrace/lesson.json",
+        "--replace",
+        "-o",
+        ".ahatrace/revised.json"
+      ],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": ["build-html"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/skill home/ahatrace/scripts/ahatrace.mjs",
+      "arguments": ["export", ".ahatrace/learned.json", "-o", ".ahatrace/guide.html"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/copied skill/scripts/ahatrace.mjs",
+      "arguments": ["doctor"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/copied skill/scripts/ahatrace.mjs",
+      "arguments": ["simulate", "singleflight"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/copied skill/scripts/ahatrace.mjs",
+      "arguments": ["doctor"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/copied skill/scripts/ahatrace.mjs",
+      "arguments": ["doctor"],
+      "exitCode": 1
+    },
+    {
+      "entry": "<temp>/runtime with spaces/scripts/install-skill.mjs",
+      "arguments": ["--target", "<temp>/skill home", "--uninstall"],
+      "exitCode": 0
+    },
+    {
+      "entry": "<temp>/runtime with spaces/scripts/install-skill.mjs",
+      "arguments": ["--target", "<temp>/occupied skills"],
+      "exitCode": 1
+    }
+  ]
+}

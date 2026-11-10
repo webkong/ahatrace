@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-portable/
+public/portable.html
+test-results/
+test-results-production/
+playwright-report/
+.local/
+package-lock.json
+examples/*.html
+examples/*.ahatrace.json
+docs/ahatrace.schema.json
+.ahatrace/
+.wanxing/

@@ -1,0 +1,189 @@
+{
+  "checkedAt": "2026-11-10T07:46:53.108635+00:00",
+  "brand": {
+    "english": "AhaTrace",
+    "chinese": "知因",
+    "identifier": "ahatrace",
+    "slogan": "读懂项目，知其所以然。"
+  },
+  "result": "passed",
+  "tests": {
+    "coreAndNode": 27,
+    "skillCommands": 30,
+    "cliCommands": 17,
+    "browserDevelopment": 13,
+    "browserProduction": 13,
+    "offlineHTML": 5,
+    "skillValidation": "passed",
+    "format": "passed"
+  },
+  "actualInstallation": {
+    "skill": "ahatrace",
+    "managedLink": true,
+    "legacyManagedLinkRemoved": true,
+    "doctorFromDifferentDirectory": true,
+    "legacyActualJSONValidated": true,
+    "singleflight60RequestsOneQuery": true
+  },
+  "compatibility": {
+    "schemaVersion": 1,
+    "oldJSONFilenames": true,
+    "learningIdentityPreserved": true,
+    "oldBrowserRecordsAndNewValuePriority": "browser tests passed",
+    "oldRuntimeVariableAndNewPriority": "Skill command tests passed",
+    "oldModelVariablesAndNewPriority": "local loopback mock only"
+  },
+  "consistency": {
+    "sourceSnapshots": 7,
+    "htmlHashes": 5,
+    "activeLocalLinks": 50,
+    "historicalEvidenceUnchanged": 19
+  },
+  "commands": [
+    {
+      "command": "npm run check",
+      "exitCode": 0,
+      "log": "brand/check.log"
+    },
+    {
+      "command": "npm run test:skill",
+      "exitCode": 0,
+      "log": "brand/skill.log"
+    },
+    {
+      "command": "npm run test:cli",
+      "exitCode": 0,
+      "log": "brand/cli.log"
+    },
+    {
+      "command": "npm run test:e2e",
+      "exitCode": 0,
+      "log": "brand/development.log"
+    },
+    {
+      "command": "npm run test:e2e:production",
+      "exitCode": 0,
+      "log": "brand/production.log"
+    },
+    {
+      "command": "npm run demo:export",
+      "exitCode": 0,
+      "log": "brand/export.log"
+    },
+    {
+      "command": "npm run test:delivery",
+      "exitCode": 0,
+      "log": "brand/delivery.log"
+    },
+    {
+      "command": "skill-creator quick_validate.py skills/ahatrace (uv offline pyyaml)",
+      "exitCode": 0,
+      "log": "brand/skill-validation.log"
+    },
+    {
+      "command": "npm run format:check",
+      "exitCode": 0,
+      "log": "brand/format.log"
+    }
+  ],
+  "inputs": {
+    ".env.example": "81210e2f13cd247c493304209825dd38caade8a1f493db80cc0d79424dfce216",
+    ".gitignore": "9365bbe5218d9f7957054aa0b18a71e9a57cb56619c6675cc68455b96f6f295c",
+    ".prettierignore": "7e6f5e2862814fd0bd774a39b5144ede89309a90386b40bae1ca6678ece50dfe",
+    ".prettierrc.json": "85378d4d734cb7d35641c44ffdf322fe0bc76a3b12841927f20aa5f0eba12695",
+    "AGENTS.md": "bac1b795fdc30b3a82f731270718c1542f76b5e0a0af88ba4d40594cec11f35d",
+    "CONTRIBUTING.md": "cde095ac3d05938799e46ce30b723b8361307e04f1fd50cf4dbecdd7664fb75c",
+    "README.md": "0cfc06896141526035233198fee2e89c6c8d8dc0978440ab04dc08a75707bb2f",
+    "docs/ARCHITECTURE.md": "f037c1293a3d47f123ce7baa3ac73d1464affe5992a8af650fcac7eae9733a95",
+    "docs/BRAND.md": "4189325ee316d67aa85f7bd494bcf301e62ad38330fd0c61451ac5633dfd2015",
+    "docs/PRODUCT.md": "68a72756236b1e887579766d88ee7c2e96132816444c14a8b93e9a718a54d6c2",
+    "docs/USAGE.md": "d95eb4fd8e3bf0d954511d6c40075aff378107ad799a4b3ade52b6f51a72ca40",
+    "docs/VERIFICATION.md": "ec5d146f20313f7082f9432b9252c133798cad9ab34be2c19d7e521592cd3d40",
+    "docs/ahatrace.schema.json": "9d6c9c099a996b1ee2602b53672434ced3f1e109d38686a12aaccf6f746914fa",
+    "examples/cache-project.ahatrace.json": "722fe6362d3091731c0e37595e4f42144b26bcdc2422b7c2e539bc2735257e7d",
+    "examples/cache-service/api.ts": "6434109a568a71ef30326a539e351dabe9590b8d641a097496d89e3e2c427c29",
+    "examples/cache-service/cache.ts": "909436f6a24f3f50eff7b7c553fd5328f03b6120bf10237c0cc4b509f44d087a",
+    "examples/cache-service/database.ts": "544b880e3c2124159211caa7492b0c1eb4a4e578099298cff253d19969211c62",
+    "examples/cache-service/main.ts": "dd557e9ba4460222e8b0d938ed9c2edd79e01b7fc702f1730e13e800f56b256a",
+    "examples/cache-service/retry.ts": "2a8b9316ca6db080acfd32b1bfb2cd45624d5f85d595802e114d84356c95ccbf",
+    "examples/cache-service/ttl.ts": "1d5e378cc4262ab13f60734ce86dd59c7f6082c83673fb5d720be7443eeba39a",
+    "examples/imports/graphify.json": "1f087f75e7d7b1773f62e2b2551d729c468fc269979c0f3c9b59bfac10218238",
+    "examples/imports/understand-anything.json": "0bd3b15d4f5029f32aa353183dafd64a1ef2dee7fd276cc9497404a53217e70e",
+    "examples/payment-retry.ahatrace.json": "f276b235e83588095bf207552d1b8f77e054d34e5e47de5b4925b10cc456a6b1",
+    "examples/payment-retry.md": "a152aad9a59b65daace5b12533d0466164a67ac4f5d6f589bb057a6c4121ba0b",
+    "index.html": "fb8380957c081a7fc598c2b44c9d9e5949c959a5b2c31580fe8a9b66ab67dd93",
+    "package-lock.json": "3048a009f1809bda29d016fca47a055c2972e64a356dbf3472c11e8f5153363b",
+    "package.json": "c7fdf144197b12f6772ea904d210c6eee2a43204c7f0d38a70a31ebd7d9607fa",
+    "playwright.config.ts": "1a86be9699b525a8e75b08ef6446384a9b781089adec28944ac94e501553cc08",
+    "playwright.production.config.ts": "7fbaa475fd585df65cb3e4267dddfc5e75d9f82505b84b6b9e93df65b5cda048",
+    "scripts/create-demo.ts": "a652bf1ffcdcdabc2d94c6879be944c8688cd86a74e8f0414c27e25fb6c84192",
+    "scripts/export-demo.ts": "428c9b54d5198eaa7c1072db188d30534572dc54e4506b7039753d6ce6a7c203",
+    "scripts/export-schema.ts": "6b00becfd856d7a7eceb693a32929b56d7b78e1b7310c2a28004545dec5b19b6",
+    "scripts/install-skill.mjs": "e7c2fc54b0377d83598d563c21dd801b2876a612885b107ca88d8b52b28d91c8",
+    "scripts/prepare-portable.mjs": "a7c25b8978ce310c7a57122f0d3f8770a88b85ea90cf8fb055485bbd0c569d7a",
+    "scripts/verify-cli.mjs": "ca511f62987d327a779bbe0b4f777c0b9a78e5be4f8eeafa257873bbc26f7c88",
+    "scripts/verify-deliverables.mjs": "d3026a5efe434e8a398c4d169b9faa5270b0a59f62eb0227280d9a494af3370c",
+    "scripts/verify-skill.mjs": "5b9718c8d9be30fd33878f5349db4cf26932d97e1b00c4d89eb663f7c8207da4",
+    "skills/ahatrace/SKILL.md": "fd8aa92e71129009352939e72cb6a9e106225a145c19b4c71e3cb4ce360907b6",
+    "skills/ahatrace/agents/openai.yaml": "195592873181bb6d3e4258ea7d98b1e22441af6973df79b7595e7f5b8e971cc5",
+    "skills/ahatrace/references/authoring.md": "de72687878023eccf85bcbdf6d9d8496498a380cd4433cdb1dab2ba4fe750f3f",
+    "skills/ahatrace/scripts/ahatrace.mjs": "19ce305918fd1ed985cc560450dfcd9f974455c6d85d16e105428f28ddd0e94b",
+    "src/app/App.tsx": "c8e2d6f8fc68202835360c2de052777cbe5d7797de649a3243aee45724b65c52",
+    "src/app/storage.ts": "469da0132eac9a9efdc846f662abeb5e79721d4b8312e73f5a23577efb2a6492",
+    "src/content/concepts.ts": "bd6b65c37f914355f28510f91234266c9eea822c36f7226dba1bad3237b43b34",
+    "src/core/context.ts": "b0cde51482184e0de16e73cd201284934dde00343035dcbe1332de6bd4f0d89b",
+    "src/core/delivery.ts": "797726f7f75738a3bb93dbd48a6b2922824a630b3d13643e099cd538d2f274c1",
+    "src/core/experiments.ts": "a90618fca0a191748c718edfef2a2098f489b52f07aef48ec8fca7242ef7a337",
+    "src/core/graph.ts": "8a9645398e5263ac5c7285379d20b662b1c5e716269ab592902c9023ca1cb56c",
+    "src/core/importers.ts": "7c3885adda30d554aaea6704986eca1578f8085c32da3b85641ceda25b9b3a55",
+    "src/core/lesson.ts": "d3db531d3402ee5be8633a6c6af7ecb38daae78bb7ee6cf00cb30ca55e87b4b4",
+    "src/core/markdown.ts": "ca1cdf8a88226aee4f88458ed5d40030cb46ca2197524dae3a64d915d4177beb",
+    "src/core/project.ts": "fcae9b20df67e63942450d46b07ca87354515511f7eee4110b4379868350878e",
+    "src/core/simulation.ts": "598f9c211c5207c8fc006e4a586cd2306a09df4a6fccb90939a79286fc621498",
+    "src/features/ExperimentLab.tsx": "b71d9ee7e92df097806116481dd6bfc1f7ec1bd11a0afda5a5d1ee1f3c4b2021",
+    "src/features/ProjectMap.tsx": "c95eac5ebe1a51fcd833171c33c4c3546a3f861cd99170655c4921503a7421f4",
+    "src/features/Reading.tsx": "9df0c560d5d3ad1ba3ee13c19ef32bf91b8eb6064526e88a4d1bbc4007aeb564",
+    "src/features/ui.tsx": "4241465c050caf6666ffc85bfe6d222a617de14c837cdb2fe1898a93c7fa2e4b",
+    "src/main.tsx": "acf96f6dc0c8c28a141efff197dd95ca13be3c3388a9ef2d9800e09201a6f5a0",
+    "src/node/author.ts": "7eb9fe2e71f228fabfd132b4fa37d41d073bbcec7538e7cf66698fb9881995f5",
+    "src/node/cli.ts": "028635c8d910ecda2ddf22cb836c2be8c4efc923a9bb91ee32c1c61ed8691ea8",
+    "src/node/files.ts": "e87be10366c5fb5439e065783f0811d5ab1c3a10c6a2db6c54a6d7d3d3f87125",
+    "src/node/scanner.ts": "e670a47ab9d853767d6740d0e2a0f66300de88568021c19889970bb41e22c389",
+    "src/styles.css": "29a1a97ec935c085e906cb16f045bc1c20454188876ac8ac31ff8e947b7bec94",
+    "tests/browser/app.spec.ts": "b4efd5498b8896cf0cbc87223e84f53e78e0a750f7f2a280e3c1b18fc5f1667d",
+    "tests/core.test.ts": "401cf5f64f169f6a237dabacb19d089991120e0bfcd3b70fccc9efc90f7ecd53",
+    "tests/learning.test.ts": "dab20e4ecd031eb27d2f4238934b8c6327c79cbdfbf9a2daca078f9e1b0b256f",
+    "tests/node.test.ts": "2cf344d0998227dd4e0a12e12337a08c64ab33325c68c4dfc0b6ffdc887047ab",
+    "tsconfig.json": "4a94c1cb70a39fba88075847399756d31be401f7a22d18a9ba46bbf5b5d01bec",
+    "vite.config.ts": "94599ca8e37020050eca58910667d4fe58252227b3467738e9a3714a8d3af32b",
+    "vite.portable.config.ts": "bbf808b412fa2fc92362e379b9962c62dde031d6805e08fa18ed63ef67045beb",
+    "vitest.config.ts": "1ba6d2b5cb75229fd46a6b773c71d06ae1e9e55bb479def43674174b1c6c1456"
+  },
+  "historicalEvidence": [
+    "docs/verification/regression-2026-11-10.json",
+    "docs/verification/skill-first-2026-11-10.json",
+    "docs/verification/regression-2026-11-10.md",
+    "docs/verification/skill-first-2026-11-10.md",
+    "docs/verification/regression/e2e-production.log",
+    "docs/verification/regression/format.log",
+    "docs/verification/regression/delivery.log",
+    "docs/verification/regression/cli.log",
+    "docs/verification/regression/check.log",
+    "docs/verification/regression/demo-export.log",
+    "docs/verification/regression/e2e-development.log",
+    "docs/verification/skill-first/format.log",
+    "docs/verification/skill-first/production.log",
+    "docs/verification/skill-first/development.log",
+    "docs/verification/skill-first/delivery.log",
+    "docs/verification/skill-first/export.log",
+    "docs/verification/skill-first/skill.log",
+    "docs/verification/skill-first/cli.log",
+    "docs/verification/skill-first/check.log"
+  ],
+  "limitations": [
+    "No real external model service used",
+    "No public release or deployment",
+    "Host discovery and free-form response quality not systematically evaluated",
+    "Existing local dependencies; no clean-machine install"
+  ]
+}

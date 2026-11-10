@@ -1,0 +1,78 @@
+import type { Project } from './project';
+
+const text = (value: string) =>
+  value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const cell = (value: string) => text(value).replaceAll('|', '\\|').replaceAll('\n', ' ');
+function code(value: string, language: string) {
+  const runs = value.match(/`+/g) ?? [];
+  const fence = '`'.repeat(Math.max(3, ...runs.map((run) => run.length + 1)));
+  return `${fence}${language.replace(/[^\w+-]/g, '')}\n${value}\n${fence}`;
+}
+
+// 输入是经过范围裁剪的材料；是否含源码由调用方显式选择。
+export function renderMarkdown(project: Project): string {
+  const lines = [
+    `# ${text(project.title)}`,
+    text(project.description),
+    `材料版本：${text(project.revision)}。关系来自静态提取或推断，不代表运行时调用轨迹。`,
+  ];
+  if (project.tour.length) {
+    lines.push('## 阅读路径');
+    project.tour.forEach((step, index) =>
+      lines.push(`${index + 1}. **${text(step.title)}**：${text(step.description)}`),
+    );
+  }
+  if (project.nodes.length) {
+    const nodes = ['| 节点 ID | 名称 | 职责 | 来源 ID |', '| --- | --- | --- | --- |'];
+    for (const node of project.nodes)
+      nodes.push(
+        `| ${cell(node.id)} | ${cell(node.label)} | ${cell(node.summary)} | ${cell(node.sourceIds.join(', '))} |`,
+      );
+    const edges = ['| 起点 | 关系 | 终点 | 证据 |', '| --- | --- | --- | --- |'];
+    for (const edge of project.edges)
+      edges.push(
+        `| ${cell(edge.source)} | ${cell(edge.kind)} | ${cell(edge.target)} | ${edge.evidence === 'extracted' ? '提取' : '推断'} |`,
+      );
+    lines.push('## 项目结构', nodes.join('\n'), '## 静态关系', edges.join('\n'));
+  }
+  if (!project.concepts.length)
+    lines.push('## 知识点', '当前材料仅有结构；需要由当前 Agent 依据来源补充讲解与迁移题。');
+  for (const concept of project.concepts) {
+    lines.push(
+      `## ${text(concept.title)}`,
+      text(concept.summary),
+      `学习目标：${text(concept.goal)}`,
+      `常见误区：${text(concept.misconception)}`,
+    );
+    if (concept.prerequisites.length)
+      lines.push(`前置知识点：${text(concept.prerequisites.join(', '))}`);
+    for (const section of concept.explanation)
+      lines.push(`### ${text(section.title)}`, text(section.body));
+    if (concept.experiment)
+      lines.push(
+        `可重复实验：${concept.experiment}。通过 simulate 命令改变参数；结果受模型假设约束。`,
+      );
+    for (const question of concept.questions) {
+      lines.push(
+        `### 迁移题：${text(question.prompt)}`,
+        ...question.options.map((option, index) => `${index + 1}. ${text(option)}`),
+        `参考答案：${question.answer + 1}。${text(question.explanation)}`,
+      );
+    }
+    lines.push(`依据来源 ID：${text(concept.sourceIds.join(', ') || '未提供，需要核实')}`);
+  }
+  if (project.sources.length) {
+    const sources = ['| 来源 ID | 相对路径 | 起始行 | SHA256 |', '| --- | --- | --- | --- |'];
+    for (const source of project.sources)
+      sources.push(
+        `| ${cell(source.id)} | ${cell(source.path)} | ${source.startLine} | ${cell(source.hash)} |`,
+      );
+    lines.push('## 来源快照', sources.join('\n'));
+    for (const source of project.sources)
+      if (source.content)
+        lines.push(`### 源码：${text(source.path)}`, code(source.content, source.language));
+  }
+  if (project.warnings.length)
+    lines.push('## 材料边界', ...project.warnings.map((warning) => `- ${text(warning)}`));
+  return lines.join('\n\n') + '\n';
+}

@@ -1,0 +1,32 @@
+{
+  "project": {
+    "name": "UA 格式示例",
+    "description": "带分层与导览的两个节点",
+    "gitCommitHash": "example-v1"
+  },
+  "nodes": [
+    {
+      "id": "module-entry",
+      "name": "入口",
+      "type": "file",
+      "filePath": "src/entry.ts",
+      "summary": "接收业务请求"
+    },
+    {
+      "id": "module-cache",
+      "name": "缓存",
+      "type": "file",
+      "filePath": "src/cache.ts",
+      "summary": "读取缓存，必要时重建"
+    }
+  ],
+  "layers": [{ "name": "应用", "nodeIds": ["module-entry", "module-cache"] }],
+  "edges": [{ "source": "module-entry", "target": "module-cache", "type": "calls" }],
+  "tour": [
+    {
+      "title": "从入口出发",
+      "description": "先看请求入口，再看缓存职责",
+      "nodeIds": ["module-entry", "module-cache"]
+    }
+  ]
+}

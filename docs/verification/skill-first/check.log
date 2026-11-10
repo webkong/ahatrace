@@ -1,0 +1,48 @@
+
+> wanxing@1.0.0 check
+> npm run typecheck && npm test && npm run build
+
+
+> wanxing@1.0.0 typecheck
+> tsc --noEmit
+
+
+> wanxing@1.0.0 test
+> vitest run
+
+
+ RUN  v5.1.0 <project>
+
+
+ Test Files  3 passed (3)
+      Tests  27 passed (27)
+   Start at  15:03:09
+   Duration  545ms (import 55%, tests 25%, transform 19%, worker 2%)
+
+
+> wanxing@1.0.0 build
+> tsc --noEmit && vite build && vite build --config vite.portable.config.ts && node scripts/prepare-portable.mjs
+
+vite v8.3.7 building client environment for production...
+transforming...
+✓ 1835 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.70 kB │ gzip:   0.48 kB
+dist/assets/index-CWS59XtB.css   38.64 kB │ gzip:   8.40 kB
+dist/assets/index-D3vFP7cA.js   384.34 kB │ gzip: 118.99 kB
+
+✓ built in 350ms
+vite v8.3.7 building client environment for production...
+transforming...
+✓ 1835 modules transformed.
+rendering chunks...
+[plugin vite:singlefile] 
+
+[plugin vite:singlefile] Inlining: index-SgkAdDza.js
+[plugin vite:singlefile] Inlining: style-CWS59XtB.css
+computing gzip size...
+dist-portable/index.html  423.64 kB │ gzip: 127.86 kB
+
+✓ built in 190ms
+离线模板已供开发和生产预览使用。

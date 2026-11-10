@@ -1,0 +1,49 @@
+{
+  "name": "ahatrace",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Skill 主入口的项目与知识点理解工具，支持溯源讲解、可重复实验和按需 HTML 导出",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build && vite build --config vite.portable.config.ts && node scripts/prepare-portable.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check": "npm run typecheck && npm test && npm run build",
+    "cli": "tsx src/node/cli.ts",
+    "demo:generate": "tsx scripts/create-demo.ts",
+    "demo:export": "tsx scripts/export-demo.ts",
+    "schema:generate": "tsx scripts/export-schema.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:delivery": "node scripts/verify-deliverables.mjs",
+    "test:e2e:production": "playwright test --config=playwright.production.config.ts",
+    "test:cli": "node scripts/verify-cli.mjs",
+    "skill:install": "node scripts/install-skill.mjs",
+    "test:skill": "node scripts/verify-skill.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^0.577.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^6.0.2",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@types/node": "^24.12.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "prettier": "^3.9.10",
+    "tsx": "^4.21.0",
+    "vite": "^8.3.7",
+    "vite-plugin-singlefile": "^2.3.0",
+    "vitest": "^5.1.0"
+  }
+}

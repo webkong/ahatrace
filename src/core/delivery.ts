@@ -1,0 +1,76 @@
+import { validateProject, type Project } from './project';
+export type ShareScope =
+  { kind: 'project' } | { kind: 'concept'; id: string } | { kind: 'path'; nodeIds: string[] };
+export function scopeProject(project: Project, scope: ShareScope, includeSource = false): Project {
+  const p = structuredClone(project);
+  if (scope.kind !== 'project') {
+    const nodeIds = new Set(
+      scope.kind === 'path'
+        ? scope.nodeIds
+        : p.nodes.filter((n) => n.conceptIds.includes(scope.id)).map((n) => n.id),
+    );
+    const conceptIds = new Set(
+      scope.kind === 'concept'
+        ? [scope.id]
+        : p.nodes.filter((n) => nodeIds.has(n.id)).flatMap((n) => n.conceptIds),
+    );
+    const addPrereqs = (id: string) => {
+      for (const key of p.concepts.find((c) => c.id === id)?.prerequisites ?? [])
+        if (!conceptIds.has(key)) {
+          conceptIds.add(key);
+          addPrereqs(key);
+        }
+    };
+    [...conceptIds].forEach(addPrereqs);
+    if (scope.kind === 'concept' && !p.concepts.some((c) => c.id === scope.id))
+      throw new Error('选择的知识点不存在');
+    if (
+      scope.kind === 'path' &&
+      (!nodeIds.size || [...nodeIds].some((id) => !p.nodes.some((n) => n.id === id)))
+    )
+      throw new Error('请先选择一条有效路径');
+    p.nodes = p.nodes
+      .filter((n) => nodeIds.has(n.id))
+      .map((n) => ({ ...n, conceptIds: n.conceptIds.filter((id) => conceptIds.has(id)) }));
+    p.edges = p.edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target));
+    p.concepts = p.concepts.filter((c) => conceptIds.has(c.id));
+    p.tour = p.tour
+      .map((t) => ({
+        ...t,
+        nodeIds: t.nodeIds.filter((n) => nodeIds.has(n)),
+        conceptId: t.conceptId && conceptIds.has(t.conceptId) ? t.conceptId : undefined,
+      }))
+      .filter((t) => t.nodeIds.length || t.conceptId);
+    p.description = `${scope.kind === 'concept' ? '知识点' : '路径'}分享 · ${p.description}`;
+  }
+  const refs = new Set([
+    ...p.nodes.flatMap((n) => n.sourceIds),
+    ...p.edges.flatMap((e) => e.sourceIds),
+    ...p.concepts.flatMap((c) => c.sourceIds),
+  ]);
+  p.sources = p.sources
+    .filter((s) => refs.has(s.id))
+    .map((s) => ({ ...s, content: includeSource ? s.content : '' }));
+  p.nodes = p.nodes.map(({ originalId: _original, ...node }) => node);
+  if (!includeSource)
+    p.warnings = [...p.warnings, '分享者未嵌入源文件正文；来源路径和 hash 仍可用于对照。'];
+  return validateProject(p);
+}
+export function embedProject(template: string, project: Project): string {
+  // 数据容器是 body 的最后一个元素；打包脚本自身也可能含有相同的标签字符串。
+  const opening = '<script id="ahatrace-data" type="application/json">';
+  const closing = '</script>';
+  const start = template.lastIndexOf(opening);
+  const end = template.indexOf(closing, start + opening.length);
+  if (
+    start < 0 ||
+    end < 0 ||
+    !/^\s*<\/body>\s*<\/html>\s*$/i.test(template.slice(end + closing.length))
+  )
+    throw new Error('找不到离线模板，请先运行 npm run build');
+  const data = JSON.stringify(validateProject(project))
+    .replaceAll('<', '\\u003c')
+    .replaceAll('\u2028', '\\u2028')
+    .replaceAll('\u2029', '\\u2029');
+  return template.slice(0, start + opening.length) + data + template.slice(end);
+}

@@ -1,0 +1,192 @@
+#!/usr/bin/env node
+import { readFile } from 'node:fs/promises';
+import { parseArgs } from 'node:util';
+import { scanRepository } from './scanner';
+import { parseProjectJSON } from '../core/project';
+import { importProject } from '../core/importers';
+import { embedProject, scopeProject, type ShareScope } from '../core/delivery';
+import { projectContext } from '../core/context';
+import { applyLesson } from '../core/lesson';
+import { renderMarkdown } from '../core/markdown';
+import { runExperiment } from '../core/simulation';
+import { authorExplanation } from './author';
+import { writeAtomic } from './files';
+
+const help = `AhaTrace（知因）— Skill 主入口，HTML 按需导出
+
+由当前 Agent 完成讲解，无需启动网页、构建 HTML 或额外模型密钥。
+
+  scan <目录> -o project.json       本地静态扫描（不执行被分析代码）
+  import <图谱.json> -o project.json 转换 UA / Graphify 图谱
+  validate <project.json>           校验材料及引用关系
+  context <project.json>            输出 Agent 可读 JSON 上下文
+      --query "cache"              按名称、职责和层搜索
+      --nodes <id,id>              指定节点；与 query、from/to 互斥
+      --from <id> --to <id>        提取有向路径
+      --limit <1–50>              节点上限，默认 12
+      --include-source            附带每来源至多 3000 字、合计 24000 字
+  lesson <project.json> --draft lesson.json -o learned.json
+      --replace                   明确更新已有同 ID 知识点
+  markdown <project.json> [-o guide.md]  输出学习文档，默认不含源码
+  simulate <singleflight|retry|ttl> [--params '{"enabled":false}']
+                                  输出参数、时间帧、指标与模型假设
+  export <project.json> -o page.html 按需导出交互 HTML（先 npm run build）
+      --concept <id>               仅该概念与必要前置（也适用 markdown）
+      --nodes <id,id>              选定节点子图（也适用 markdown）
+      --include-source            附带范围内完整来源正文
+
+context、markdown、simulate 默认写 stdout，也可用 -o 原子写入文件。
+独立模型适配为可选兼容入口，Skill 不默认使用：
+  explain <project.json> --question "问题" --ai -o explained.json
+      --background "已有基础" --include-source（可选）
+配置：AHATRACE_API_KEY、AHATRACE_BASE_URL、AHATRACE_MODEL；仅 explain --ai
+会主动发起模型请求。Skill 所读内容进入当前 Agent 的上下文。
+`;
+
+async function main() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      output: { type: 'string', short: 'o' },
+      concept: { type: 'string' },
+      nodes: { type: 'string' },
+      'include-source': { type: 'boolean' },
+      query: { type: 'string' },
+      from: { type: 'string' },
+      to: { type: 'string' },
+      limit: { type: 'string' },
+      draft: { type: 'string' },
+      replace: { type: 'boolean' },
+      params: { type: 'string' },
+      question: { type: 'string' },
+      background: { type: 'string' },
+      ai: { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  });
+  const [command, input] = positionals;
+  if (!command || values.help) {
+    console.log(help);
+    return;
+  }
+  const allowed: Record<string, string[]> = {
+    scan: ['output'],
+    import: ['output'],
+    validate: [],
+    context: ['output', 'query', 'nodes', 'from', 'to', 'limit', 'include-source'],
+    lesson: ['output', 'draft', 'replace'],
+    markdown: ['output', 'concept', 'nodes', 'include-source'],
+    simulate: ['output', 'params'],
+    export: ['output', 'concept', 'nodes', 'include-source'],
+    explain: ['output', 'question', 'background', 'ai', 'include-source'],
+  };
+  if (!Object.hasOwn(allowed, command)) throw new Error(`未知命令：${command}\n${help}`);
+  for (const key of Object.keys(values))
+    if (!allowed[command].includes(key)) throw new Error(`${command} 不支持选项 --${key}`);
+  if (!input || positionals.length !== 2)
+    throw new Error('请提供一个输入路径或实验名；使用 --help 查看示例');
+  if (['scan', 'import', 'lesson', 'export', 'explain'].includes(command) && !values.output)
+    throw new Error('请用 -o 指定输出文件');
+  const emit = async (value: unknown, markdown = false) => {
+    const content = markdown ? String(value) : JSON.stringify(value, null, 2) + '\n';
+    if (values.output) await writeAtomic(values.output, content);
+    else process.stdout.write(content);
+  };
+  if (command === 'simulate') {
+    await emit(runExperiment(input, values.params ? parseProjectJSON(values.params) : {}));
+    return;
+  }
+  if (command === 'scan') {
+    const project = await scanRepository(input);
+    await emit(project);
+    console.log(
+      `已扫描 ${project.sources.length} 个文件、${project.nodes.length} 个节点、${project.edges.length} 条关系 → ${values.output}`,
+    );
+    return;
+  }
+  const project = importProject(parseProjectJSON(await readFile(input, 'utf8')));
+  if (command === 'validate') {
+    console.log(
+      `校验通过：${project.title} / ${project.nodes.length} 节点 / ${project.concepts.length} 知识点`,
+    );
+    return;
+  }
+  if (command === 'context') {
+    await emit(
+      projectContext(project, {
+        query: values.query,
+        nodeIds: values.nodes?.split(','),
+        from: values.from,
+        to: values.to,
+        limit: values.limit === undefined ? undefined : Number(values.limit),
+        includeSource: values['include-source'],
+      }),
+    );
+    return;
+  }
+  if (command === 'lesson') {
+    if (!values.draft) throw new Error('请用 --draft 提供当前 Agent 编写的讲解 JSON');
+    await emit(
+      applyLesson(project, parseProjectJSON(await readFile(values.draft, 'utf8')), values.replace),
+    );
+    return;
+  }
+  if (command === 'import') {
+    await emit(project);
+    console.log(`已转换 → ${values.output}`);
+    return;
+  }
+  if (command === 'export' || command === 'markdown') {
+    if (values.concept && values.nodes) throw new Error('--concept 和 --nodes 不能同时使用');
+    const scope: ShareScope = values.concept
+      ? { kind: 'concept', id: values.concept }
+      : values.nodes
+        ? { kind: 'path', nodeIds: values.nodes.split(',') }
+        : { kind: 'project' };
+    const selected = scopeProject(project, scope, values['include-source']);
+    if (command === 'markdown') {
+      await emit(renderMarkdown(selected), true);
+      return;
+    }
+    let template: string;
+    try {
+      template = await readFile(new URL('../../dist-portable/index.html', import.meta.url), 'utf8');
+    } catch {
+      throw new Error(
+        '离线模板未构建，请在知因安装目录运行 npm run build；对话、Markdown 与实验不需要此构建',
+      );
+    }
+    await writeAtomic(values.output!, embedProject(template, selected));
+    console.log(
+      `已导出离线材料 → ${values.output}（${values['include-source'] ? '包含' : '不包含'}源文件正文）`,
+    );
+    return;
+  }
+  if (!values.ai)
+    throw new Error(
+      '独立模型生成需要显式添加 --ai；Skill 请由当前 Agent 编写草稿后使用 lesson 命令',
+    );
+  if (!values.question) throw new Error('请用 --question 提供一个具体问题');
+  const endpoint = process.env.AHATRACE_BASE_URL ?? process.env.WANXING_BASE_URL,
+    apiKey = process.env.AHATRACE_API_KEY ?? process.env.WANXING_API_KEY,
+    model = process.env.AHATRACE_MODEL ?? process.env.WANXING_MODEL;
+  if (!endpoint || !apiKey || !model)
+    throw new Error('请设置 AHATRACE_BASE_URL、AHATRACE_API_KEY、AHATRACE_MODEL');
+  console.log(
+    `正在向配置的模型发送选定节点${values['include-source'] ? '及有限源码片段' : '摘要（不附带源码正文）'}；生成后需内容审核。`,
+  );
+  const next = await authorExplanation(project, {
+    endpoint,
+    apiKey,
+    model,
+    question: values.question,
+    background: values.background,
+    includeSource: values['include-source'],
+  });
+  await emit(next);
+  console.log(`已生成待审核材料 → ${values.output}`);
+}
+main().catch((error) => {
+  console.error(`知因：${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+});

@@ -1,0 +1,174 @@
+{
+  "checkedAt": "2026-11-10T07:43:12.666Z",
+  "commands": 17,
+  "result": "passed",
+  "checks": [
+    "scan+validate",
+    "graphify import+validate",
+    "understand-anything import+validate",
+    "default export strips source",
+    "concept includes prerequisites and explicit source",
+    "invalid JSON preserves output",
+    "invalid scope preserves output",
+    "explain requires explicit --ai",
+    "overloaded TypeScript scan succeeds",
+    "all files skipped fails without overwriting output",
+    "multi-concept node export retains valid scoped references",
+    "legacy JSON filename is accepted without schema conversion",
+    "legacy model variables work; new endpoint, model and key take precedence (local mock only)"
+  ],
+  "steps": [
+    {
+      "arguments": ["scan", "examples/cache-service", "-o", "<temp>/scanned.json"],
+      "exitCode": 0,
+      "stdout": "已扫描 6 个文件、12 个节点、16 条关系 → <temp>/scanned.json",
+      "stderr": ""
+    },
+    {
+      "arguments": ["validate", "<temp>/scanned.json"],
+      "exitCode": 0,
+      "stdout": "校验通过：cache-service / 12 节点 / 0 知识点",
+      "stderr": ""
+    },
+    {
+      "arguments": ["import", "examples/imports/graphify.json", "-o", "<temp>/graphify.json"],
+      "exitCode": 0,
+      "stdout": "已转换 → <temp>/graphify.json",
+      "stderr": ""
+    },
+    {
+      "arguments": ["validate", "<temp>/graphify.json"],
+      "exitCode": 0,
+      "stdout": "校验通过：Graphify 格式示例 / 2 节点 / 0 知识点",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "import",
+        "examples/imports/understand-anything.json",
+        "-o",
+        "<temp>/understand-anything.json"
+      ],
+      "exitCode": 0,
+      "stdout": "已转换 → <temp>/understand-anything.json",
+      "stderr": ""
+    },
+    {
+      "arguments": ["validate", "<temp>/understand-anything.json"],
+      "exitCode": 0,
+      "stdout": "校验通过：UA 格式示例 / 2 节点 / 0 知识点",
+      "stderr": ""
+    },
+    {
+      "arguments": ["export", "<temp>/scanned.json", "-o", "<temp>/cache.html"],
+      "exitCode": 0,
+      "stdout": "已导出离线材料 → <temp>/cache.html（不包含源文件正文）",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "export",
+        "examples/cache-project.ahatrace.json",
+        "--concept",
+        "ttl",
+        "--include-source",
+        "-o",
+        "<temp>/ttl.html"
+      ],
+      "exitCode": 0,
+      "stdout": "已导出离线材料 → <temp>/ttl.html（包含源文件正文）",
+      "stderr": ""
+    },
+    {
+      "arguments": ["import", "<temp>/broken.json", "-o", "<temp>/existing.json"],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "知因：文件不是有效的 JSON"
+    },
+    {
+      "arguments": [
+        "export",
+        "<temp>/scanned.json",
+        "--nodes",
+        "missing",
+        "-o",
+        "<temp>/existing.json"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "知因：请先选择一条有效路径"
+    },
+    {
+      "arguments": [
+        "explain",
+        "<temp>/scanned.json",
+        "--question",
+        "cache",
+        "-o",
+        "<temp>/existing.json"
+      ],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "知因：独立模型生成需要显式添加 --ai；Skill 请由当前 Agent 编写草稿后使用 lesson 命令"
+    },
+    {
+      "arguments": ["scan", "<temp>/overloaded", "-o", "<temp>/overloaded.json"],
+      "exitCode": 0,
+      "stdout": "已扫描 1 个文件、2 个节点、1 条关系 → <temp>/overloaded.json",
+      "stderr": ""
+    },
+    {
+      "arguments": ["scan", "<temp>/skipped", "-o", "<temp>/existing.json"],
+      "exitCode": 1,
+      "stdout": "",
+      "stderr": "知因：没有可读取的文本源文件或文档；文件均因大小或二进制内容被跳过"
+    },
+    {
+      "arguments": [
+        "export",
+        "<temp>/multiple.json",
+        "--concept",
+        "singleflight",
+        "-o",
+        "<temp>/multiple.html"
+      ],
+      "exitCode": 0,
+      "stdout": "已导出离线材料 → <temp>/multiple.html（不包含源文件正文）",
+      "stderr": ""
+    },
+    {
+      "arguments": ["validate", "<temp>/legacy.wanxing.json"],
+      "exitCode": 0,
+      "stdout": "校验通过：一条请求的缓存之旅 / 12 节点 / 3 知识点",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "explain",
+        "<temp>/legacy.wanxing.json",
+        "--question",
+        "cache",
+        "--ai",
+        "-o",
+        "<temp>/legacy-authored.json"
+      ],
+      "exitCode": 0,
+      "stdout": "正在向配置的模型发送选定节点摘要（不附带源码正文）；生成后需内容审核。\n已生成待审核材料 → <temp>/legacy-authored.json",
+      "stderr": ""
+    },
+    {
+      "arguments": [
+        "explain",
+        "<temp>/legacy.wanxing.json",
+        "--question",
+        "cache",
+        "--ai",
+        "-o",
+        "<temp>/new-authored.json"
+      ],
+      "exitCode": 0,
+      "stdout": "正在向配置的模型发送选定节点摘要（不附带源码正文）；生成后需内容审核。\n已生成待审核材料 → <temp>/new-authored.json",
+      "stderr": ""
+    }
+  ]
+}

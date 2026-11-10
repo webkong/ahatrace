@@ -1,0 +1,5 @@
+
+> ahatrace@1.0.0 demo:export
+> tsx scripts/export-demo.ts
+
+已导出完整案例、三个知识点及纯文档案例，共 5 份离线 HTML。

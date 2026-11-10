@@ -1,0 +1,146 @@
+{
+  "checkedAt": "2026-11-10T07:04:32.703Z",
+  "result": "passed",
+  "entry": "skills/wanxing/SKILL.md",
+  "environment": {
+    "node": "v24.18.0",
+    "platform": "darwin",
+    "chromium": "158.0.8127.18"
+  },
+  "commands": [
+    {
+      "command": "npm run check",
+      "exitCode": 0,
+      "result": {
+        "tests": 27,
+        "typecheck": "passed",
+        "builds": 2
+      },
+      "log": "skill-first/check.log"
+    },
+    {
+      "command": "npm run test:skill",
+      "exitCode": 0,
+      "result": {
+        "commands": 28,
+        "receipt": "skill-smoke.json"
+      },
+      "log": "skill-first/skill.log"
+    },
+    {
+      "command": "npm run test:cli",
+      "exitCode": 0,
+      "result": {
+        "commands": 14,
+        "receipt": "cli-smoke.json"
+      },
+      "log": "skill-first/cli.log"
+    },
+    {
+      "command": "npm run test:e2e:production",
+      "exitCode": 0,
+      "result": {
+        "tests": 12
+      },
+      "log": "skill-first/production.log"
+    },
+    {
+      "command": "npm run test:e2e",
+      "exitCode": 0,
+      "result": {
+        "tests": 12
+      },
+      "log": "skill-first/development.log"
+    },
+    {
+      "command": "npm run demo:export",
+      "exitCode": 0,
+      "result": {
+        "artifacts": 5
+      },
+      "log": "skill-first/export.log"
+    },
+    {
+      "command": "npm run test:delivery",
+      "exitCode": 0,
+      "result": {
+        "artifacts": 5,
+        "receipt": "deliverables.json"
+      },
+      "log": "skill-first/delivery.log"
+    },
+    {
+      "command": "npm run format:check",
+      "exitCode": 0,
+      "result": {
+        "result": "passed"
+      },
+      "log": "skill-first/format.log"
+    }
+  ],
+  "skillValidation": "skill-creator quick_validate passed",
+  "actualInstallation": {
+    "installed": true,
+    "doctorFromDifferentDirectory": true,
+    "discoveryInEveryHostNotVerified": true
+  },
+  "consistency": {
+    "sourceSnapshots": 7,
+    "htmlHashes": 5
+  },
+  "inputs": {
+    "src/app/App.tsx": "eea5c8d254bedb09c47c3d6ae0c427416cb4d105ac8e2a83fa274423c27ce5d0",
+    "src/app/storage.ts": "5284c09d5f40e3b45b4e47322163ab36be083f906a529287c1c2858726a3f27a",
+    "src/content/concepts.ts": "bd6b65c37f914355f28510f91234266c9eea822c36f7226dba1bad3237b43b34",
+    "src/core/context.ts": "b0cde51482184e0de16e73cd201284934dde00343035dcbe1332de6bd4f0d89b",
+    "src/core/delivery.ts": "5f423d068cd80ced5e283aa755862b910d909c2fec844f9195536dec75133fe2",
+    "src/core/experiments.ts": "a90618fca0a191748c718edfef2a2098f489b52f07aef48ec8fca7242ef7a337",
+    "src/core/graph.ts": "8a9645398e5263ac5c7285379d20b662b1c5e716269ab592902c9023ca1cb56c",
+    "src/core/importers.ts": "426b9ac707a1390c0a5cbb6e2cba49290993d580f743395aaa3c21fd35e5ed55",
+    "src/core/lesson.ts": "d3db531d3402ee5be8633a6c6af7ecb38daae78bb7ee6cf00cb30ca55e87b4b4",
+    "src/core/markdown.ts": "ca1cdf8a88226aee4f88458ed5d40030cb46ca2197524dae3a64d915d4177beb",
+    "src/core/project.ts": "fcae9b20df67e63942450d46b07ca87354515511f7eee4110b4379868350878e",
+    "src/core/simulation.ts": "598f9c211c5207c8fc006e4a586cd2306a09df4a6fccb90939a79286fc621498",
+    "src/features/ExperimentLab.tsx": "b71d9ee7e92df097806116481dd6bfc1f7ec1bd11a0afda5a5d1ee1f3c4b2021",
+    "src/features/ProjectMap.tsx": "c95eac5ebe1a51fcd833171c33c4c3546a3f861cd99170655c4921503a7421f4",
+    "src/features/Reading.tsx": "9df0c560d5d3ad1ba3ee13c19ef32bf91b8eb6064526e88a4d1bbc4007aeb564",
+    "src/features/ui.tsx": "4241465c050caf6666ffc85bfe6d222a617de14c837cdb2fe1898a93c7fa2e4b",
+    "src/main.tsx": "d8808a05cb0e5c62426e7250917e17be5f35f6c953430d4e6b4d05f7a34ee315",
+    "src/node/author.ts": "7eb9fe2e71f228fabfd132b4fa37d41d073bbcec7538e7cf66698fb9881995f5",
+    "src/node/cli.ts": "ba0d9de73fda367a7323e078cc554dc0e71067e8ff77678c93f9642d1d5b057d",
+    "src/node/files.ts": "e87be10366c5fb5439e065783f0811d5ab1c3a10c6a2db6c54a6d7d3d3f87125",
+    "src/node/scanner.ts": "e670a47ab9d853767d6740d0e2a0f66300de88568021c19889970bb41e22c389",
+    "src/styles.css": "29a1a97ec935c085e906cb16f045bc1c20454188876ac8ac31ff8e947b7bec94",
+    "scripts/create-demo.ts": "15a8474d398c0fb77c00abb17e31a730c6506b5626fed9952b36b3867f7e3075",
+    "scripts/export-demo.ts": "b9445a05d56484a940a6becb36ac105a8b13dafb432057777407866684c0c6ee",
+    "scripts/export-schema.ts": "bc044db6d476132306bc185c571204453a9d6eb4a46a82f89fc30c704c2c8cab",
+    "scripts/install-skill.mjs": "f5fb71dfa18b965020b0e5ed4dce90c672ecd9ee4b5e64b45317243d7d701b4b",
+    "scripts/prepare-portable.mjs": "a499538e5661d28619b0b88cdc6251ca9d053cb6c7ec139d02d227554106954f",
+    "scripts/verify-cli.mjs": "3e7d2b633bfed530abc1f40d9c501b5aa66c0cde20a82507f410ffc5337d732c",
+    "scripts/verify-deliverables.mjs": "f8a405b8bfea036d2dbca5d061145089ae1d03f0962c40a3c9e2ebbec1cdcb86",
+    "scripts/verify-skill.mjs": "7867b18fe3f4ea5b700473b46f675c8c0f260f13b9dd0c6aa22b08bc3ee42fb2",
+    "tests/browser/app.spec.ts": "6f452946d351b508ec2ce2bc93d4ae6c46ff17f0d2e6b0780ef3353710629c02",
+    "tests/core.test.ts": "59a4c5f4b5eb3c375cd8e5c116900b31be752d81f93cdacbe2b0d9c466c3a626",
+    "tests/learning.test.ts": "2413fb644980fbacf13a3986cfc9b4eb66933d20eae81ea53fdd62b6c744f2de",
+    "tests/node.test.ts": "3ca4148cd457c3560184c727aabf3f922161e6557074a49fbc99691fd0b05a75",
+    "skills/wanxing/agents/openai.yaml": "59c4c4fbc34f98cd18d2595f7e9239d6b7012f520c1c29ad9e2f8805864b887f",
+    "skills/wanxing/references/authoring.md": "5cb6a514fcc3a71fb425fa07554794f9f55a10dd46651cd106933f436989a562",
+    "skills/wanxing/scripts/wanxing.mjs": "fa703d1f0250234a49f93ddd69831fd3959034f5d51b8406b3aed0fdc8c5796d",
+    "skills/wanxing/SKILL.md": "b07496c489b05de4ec6807a50de426bbe7c6c3727d42956a561f97bbb0923efa",
+    "AGENTS.md": "e503abb980ad908f9ed288bdefd352d556f104c55bfbc9231656f321657aaa69",
+    "package.json": "2cf7928c0f5e887f08ad5abb14e9d9f272fc7786bcda0847298aa649cfdb5575",
+    "package-lock.json": "70e6fb46ebd2a7311b22581a465b27f5c6079a082d44f4c7d87d415d2ba2039d",
+    "tsconfig.json": "4a94c1cb70a39fba88075847399756d31be401f7a22d18a9ba46bbf5b5d01bec",
+    "index.html": "9dd46be45691c8e9c8d920ad8b580e7d7e8b4dbb8f93d2da09ae8a4cd0b88c40",
+    "vite.config.ts": "94599ca8e37020050eca58910667d4fe58252227b3467738e9a3714a8d3af32b",
+    "vite.portable.config.ts": "bbf808b412fa2fc92362e379b9962c62dde031d6805e08fa18ed63ef67045beb",
+    "vitest.config.ts": "1ba6d2b5cb75229fd46a6b773c71d06ae1e9e55bb479def43674174b1c6c1456",
+    "playwright.config.ts": "1a86be9699b525a8e75b08ef6446384a9b781089adec28944ac94e501553cc08",
+    "playwright.production.config.ts": "7fbaa475fd585df65cb3e4267dddfc5e75d9f82505b84b6b9e93df65b5cda048",
+    ".gitignore": "a9ac7d890358ba9d47462fce7759210d6de0085b7cca96330ffeae7937fbe9f2",
+    ".prettierignore": "d4fc6ea58f31b30c62398e3bf77ed7af888641f52577bc459f039eea8595ea41",
+    "examples/cache-project.wanxing.json": "dc9c0390c231022729eb2334d3fc5b0330bd5cf94c70d09c416cf564969e5615",
+    "examples/payment-retry.wanxing.json": "f63786536ad0d5a4f747352f216410c52da1e363f501f816765e08e96237d581"
+  },
+  "formatCheck": "passed"
+}

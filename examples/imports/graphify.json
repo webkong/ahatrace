@@ -1,0 +1,28 @@
+{
+  "graph": {
+    "name": "Graphify 格式示例",
+    "description": "演示两个模块与一条静态依赖",
+    "revision": "example-v1"
+  },
+  "nodes": [
+    {
+      "id": "entry",
+      "label": "入口",
+      "type": "file",
+      "file_path": "src/entry.ts",
+      "description": "接收请求",
+      "community": "请求"
+    },
+    {
+      "id": "store",
+      "label": "存储",
+      "type": "file",
+      "file_path": "src/store.ts",
+      "description": "读取数据",
+      "community": "数据"
+    }
+  ],
+  "links": [
+    { "source": "entry", "target": "store", "relation": "imports", "confidence": "EXTRACTED" }
+  ]
+}

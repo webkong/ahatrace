@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-portable/
+playwright-report/
+test-results/
+test-results-production/
+.local/
+.env
+*.local
+.DS_Store
+public/portable.html
+deliverables/
+.ahatrace/
+.wanxing/
