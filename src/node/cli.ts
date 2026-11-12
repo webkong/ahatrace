@@ -6,6 +6,8 @@ import { parseProjectJSON } from '../core/project';
 import { importProject } from '../core/importers';
 import { embedProject, scopeProject, type ShareScope } from '../core/delivery';
 import { projectContext } from '../core/context';
+import { searchProject } from '../core/search';
+import { sourceImpact } from '../core/source-impact';
 import { applyLesson } from '../core/lesson';
 import { applyDiagrams } from '../core/diagrams';
 import { writeGuide, checkGuide } from './guide';
@@ -21,8 +23,17 @@ const help = `AhaTrace（知因）— Skill 主入口，HTML 按需导出
 由当前 Agent 完成讲解，无需启动网页、构建 HTML 或额外模型密钥。
 
   scan <目录> -o project.json       本地静态扫描（不执行被分析代码）
+      --source <相对路径[:起始行-结束行]> 可重复选择文件/目录；不传则扫描整个目录
+                                  路径相对扫描根目录；片段不解析符号与调用
+      --max-files <整数>           候选文件预算，默认 150；0 取消该预算
+      --max-bytes <整数>           正文字节预算，默认 6291456；0 取消该预算
+                                  仍受 500 来源 / 2000 节点 / 8000 关系 / 8 MiB JSON 契约约束
   import <图谱.json> -o project.json 转换 UA / Graphify 图谱
   validate <project.json>           校验材料及引用关系
+  search <project.json> --query "符号或路径"
+                                  词面排序、匹配理由、来源与同名候选
+      --limit <1–50>              结果上限，默认 12；不自动选择符号
+      --include-source            同时检索已存正文并返回真实行列命中片段
   context <project.json>            输出 Agent 可读 JSON 上下文
       --query "cache"              按名称、职责和层搜索
       --nodes <id,id>              指定节点；与 query、from/to 互斥
@@ -43,9 +54,16 @@ const help = `AhaTrace（知因）— Skill 主入口，HTML 按需导出
   check <图文包目录>               核对文件和交付收据的指纹
   verify-sources <project.json> --repo-root <源码根目录>
                                   来源新鲜度与受影响对象；不执行项目
+  impact <project.json> --repo-root <源码根目录>
+                                  来源变化/未核验时需复核的节点、知识点、导览与图解
+      --include-callers           另追踪静态调用入口及关系端点；不证明运行影响
+      --include-diff              按需返回新旧源码行差异，正文受预算限制
+      --limit <1–200>             完整传播后限制展示，默认 50
   plan <project.json> --audience <newcomer|experienced>
        --question "理解任务" --background "已有基础" [-o plan.json]
                                   根据入口与依赖提出阅读计划
+      --query "events" | --nodes <id,id> 限定锚点，追踪相关依赖与调用入口
+      --limit <1–50>              步骤上限；结果列出省略节点和歧义关系
   markdown <project.json> [-o notes.md]  兼容的文字快照；完整图解交付使用 guide
   simulate <singleflight|retry|ttl> [--params '{"enabled":false}']
                                   输出参数、时间帧、指标与模型假设
@@ -54,7 +72,7 @@ const help = `AhaTrace（知因）— Skill 主入口，HTML 按需导出
       --nodes <id,id>              选定节点子图（也适用 markdown）
       --include-source            附带范围内完整来源正文
 
-context、markdown、simulate 默认写 stdout，也可用 -o 原子写入文件。
+impact、search、context、markdown、simulate 默认写 stdout，也可用 -o 原子写入文件。
 独立模型适配为可选兼容入口，Skill 不默认使用：
   explain <project.json> --question "问题" --ai -o explained.json
       --background "已有基础" --include-source（可选）
@@ -70,6 +88,8 @@ async function main() {
       concept: { type: 'string' },
       nodes: { type: 'string' },
       'include-source': { type: 'boolean' },
+      'include-callers': { type: 'boolean' },
+      'include-diff': { type: 'boolean' },
       query: { type: 'string' },
       from: { type: 'string' },
       to: { type: 'string' },
@@ -84,6 +104,9 @@ async function main() {
       ai: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
       'repo-root': { type: 'string' },
+      'max-files': { type: 'string' },
+      'max-bytes': { type: 'string' },
+      source: { type: 'string', multiple: true },
       audience: { type: 'string' },
       'archify-root': { type: 'string' },
     },
@@ -94,17 +117,19 @@ async function main() {
     return;
   }
   const allowed: Record<string, string[]> = {
-    scan: ['output'],
+    scan: ['output', 'max-files', 'max-bytes', 'source'],
     import: ['output'],
     validate: [],
     context: ['output', 'query', 'nodes', 'from', 'to', 'limit', 'include-source'],
+    search: ['output', 'query', 'limit', 'include-source'],
     lesson: ['output', 'draft', 'replace'],
     diagram: ['output', 'draft', 'replace'],
     guide: ['output', 'mode', 'include-source', 'png'],
     finalize: ['output', 'mode', 'include-source', 'png', 'repo-root', 'archify-root'],
     check: [],
     'verify-sources': ['output', 'repo-root'],
-    plan: ['output', 'audience', 'question', 'background'],
+    impact: ['output', 'repo-root', 'include-callers', 'include-diff', 'limit'],
+    plan: ['output', 'audience', 'question', 'background', 'query', 'nodes', 'limit'],
     markdown: ['output', 'concept', 'nodes', 'include-source'],
     simulate: ['output', 'params'],
     export: ['output', 'concept', 'nodes', 'include-source'],
@@ -132,10 +157,21 @@ async function main() {
     return;
   }
   if (command === 'scan') {
-    const project = await scanRepository(input);
+    const budget = (name: 'max-files' | 'max-bytes') => {
+      const value = values[name];
+      if (value === undefined) return undefined;
+      if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))
+        throw new Error(`--${name} 必须是非负安全整数；0 表示取消该预算`);
+      return Number(value);
+    };
+    const project = await scanRepository(input, {
+      maxFiles: budget('max-files'),
+      maxBytes: budget('max-bytes'),
+      sources: values.source,
+    });
     await emit(project);
     console.log(
-      `已扫描 ${project.sources.length} 个文件、${project.nodes.length} 个节点、${project.edges.length} 条关系 → ${values.output}`,
+      `已扫描 ${new Set(project.sources.map((s) => s.path)).size} 个文件、${project.sources.length} 份来源快照、${project.nodes.length} 个节点、${project.edges.length} 条关系 → ${values.output}`,
     );
     return;
   }
@@ -144,6 +180,31 @@ async function main() {
     return;
   }
   const project = importProject(parseProjectJSON(await readFile(input, 'utf8')));
+  if (command === 'impact') {
+    if (!values['repo-root']) throw new Error('请用 --repo-root 指定原始扫描/导入来源根目录');
+    await emit(
+      sourceImpact(
+        project,
+        await verifySources(project, values['repo-root'], { includeDiff: values['include-diff'] }),
+        {
+          includeCallers: values['include-callers'],
+          includeDiff: values['include-diff'],
+          limit: values.limit === undefined ? undefined : Number(values.limit),
+        },
+      ),
+    );
+    return;
+  }
+  if (command === 'search') {
+    await emit(
+      searchProject(project, {
+        query: values.query ?? '',
+        limit: values.limit === undefined ? undefined : Number(values.limit),
+        includeSource: values['include-source'],
+      }),
+    );
+    return;
+  }
   if (command === 'verify-sources') {
     if (!values['repo-root']) throw new Error('请用 --repo-root 指定原始扫描/导入来源根目录');
     const checks = await verifySources(project, values['repo-root']);
@@ -159,6 +220,9 @@ async function main() {
         audience: values.audience as 'newcomer' | 'experienced' | undefined,
         task: values.question,
         known: values.background,
+        query: values.query,
+        nodeIds: values.nodes?.split(','),
+        limit: values.limit === undefined ? undefined : Number(values.limit),
       }),
     );
     return;

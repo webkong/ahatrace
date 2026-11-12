@@ -27,6 +27,12 @@ Skill 的脚本位于 `skills/ahatrace/scripts/ahatrace.mjs`。使用其绝对�
 
 仅想体验展示效果，先执行 `npm run build` 和 `npm run demo:export`，再打开生成的 `dist-examples/ahatrace-demo.html`。修改阅读器时，在项目根目录执行 `npm run build`、`npm run dev -- --port 4173`，再打开 `http://127.0.0.1:4173/`。构建仅为阅读器和 HTML 导出准备资源。
 
+### 不同 Agent 的分析一致性
+
+Skill 内置 [分析与复核协议](../skills/ahatrace/references/analysis-protocol.md)，完整项目和需要保存的局部机制分析均执行：固定范围、补读截断来源、建立断言与证据对应、追踪主链路与相关异常、解释机制条件和反例、复核图文交付。工作记录位于目标项目 `.ahatrace/analysis-review.md`，不自动分享，也不属于 finalize 的指纹收据；影响结论的限制须写入最终材料。
+
+协议统一的是覆盖和证据要求，允许不同措辞与布局。finalize/check 负责机器条件，Agent 另做语义和视觉自查，不能把自查等同于独立评审。跨 Agent 效果需要相同输入与权限下的真实对比，目前不宣称已经验证趋同。
+
 ### 界面操作
 
 - 地图按 `/` 聚焦搜索。默认“模块”隐藏被 contains 关系归属的子节点，切到“全部节点”可搜索函数。
@@ -73,7 +79,32 @@ npm run cli -- export examples/cache-project.ahatrace.json --include-source -o .
 
 支持扩展名：JS/TS 系列、Markdown、Python、Go、C#、Rust、Java、Vue、Svelte。JS/TS 有有限 AST 解析，其余只建立文件或文档节点并显示限制。
 
-不运行项目、不安装目标依赖；不读取 dotfile 和软链接，不按 `.gitignore` 动态配置忽略；固定跳过 node_modules、dist、build、vendor 等目录。单文件超过 80000 字节或含二进制 NUL 时跳过并记录，全部被跳过则失败；总量超过 6 MiB 或候选文件超过 150 时停止。JS/TS 的函数重载与 interface 声明合并不会生成重复节点。请优先扫描需要讲解的子目录。生成 JSON 包含成功读取的源码快照，即使导出 HTML 默认会去掉这些正文，原 JSON 仍需按其内容保管。
+JS/TS 整文件支持顶层函数、类、接口、直接赋值的箭头/函数表达式和默认函数入口。默认/具名导入、导出别名、显式重导出与 export * 在已选完整来源间按符号绑定连接；不会把参数或局部变量遮蔽后的同名调用连到外部函数。匿名默认入口 ID 为 `symbol:路径:default`，具名默认声明仍使用实际名字。检索时附路径以消歧。可直接试用：
+
+```bash
+npm run cli -- scan examples/function-entry -o .local/function-entry.json
+npm run cli -- context .local/function-entry.json \
+  --from symbol:main.ts:main --to symbol:storage/store.ts:getRecord
+```
+
+此示例形成 `main → service.ts:default → getRecord` 的静态候选链，并排除同名参数 `withLocalLoader` 的误连。扫描不读取目标 tsconfig、依赖或外部类型，不执行代码；有限相对解析支持常见扩展名与目录 index。语法损坏、导出冲突、类型专用值调用和未解析导入会写入 warnings。冲突模块及其依赖方的导入调用会保守省略，显式消歧后再扫描。成员调用、memo 等包装器、require、路径别名、动态导入链和运行时分派仍需 Agent 补读。嵌套函数/回调中的调用归并到所在顶层实现，不表示回调已执行；图解应据实际机制展开。
+
+不运行项目、不安装目标依赖。默认目录遍历跳过 dotfile、软链接以及 node_modules、dist、build、vendor 等固定目录，不按 `.gitignore` 动态配置忽略。单文件超过 80000 字节或含二进制 NUL 时跳过并记录，全部被跳过则失败；默认总量超过 6 MiB 或候选文件超过 150 时停止。`--max-files` / `--max-bytes` 接受非负安全整数，0 取消对应预算；例如 `scan ./src --max-files 400 -o .local/project.json` 或 `scan ./src --max-files 0 --max-bytes 0 -o .local/project.json`。150 是资源预算，取消预算不会提升语言解析精度。单份材料仍要求最多 500 来源、2000 节点、8000 关系和 8 MiB JSON（含转义与图数据），超出则明确失败，已有输出保留。
+
+跨模块或大文件分析可保留统一仓库根目录，用可重复的 `--source` 精确选取相对文件、目录或文件行段：
+
+```bash
+npm run cli -- scan /绝对路径/项目 \
+  --source apps/web/src/live-events.ts \
+  --source apps/server/src/events \
+  --source apps/server/src/requirements.service.ts:180-220 \
+  -o .local/selected.json
+npm run cli -- verify-sources .local/selected.json --repo-root /绝对路径/项目
+```
+
+路径按字面值读取，不支持 glob，不自动扩展未选依赖。禁止绝对路径、上级目录和经过软链接的路径；行范围仅用于文件，必须为实际存在的正整数闭区间。显式文件允许配置文本、隐藏项和依赖目录内的文本，目录选择仍按默认扩展名与忽略规则遍历。指定文件不可读取、二进制、超限或范围无效时明确失败。重复文件去重；整文件优先，相交/相邻行段合并；合并后每文件最多 30 个片段。候选预算按唯一文件计数，正文预算按实际保留的正文计数；每份来源仍限 80000 字节，片段原文件最多读取 8 MiB。
+
+片段保留真实 startLine/endLine、换行和 `hashScope: excerpt`，移除正文后仍可核验；同文件多个片段共享文件节点和精确 sourceRefs。只建立片段的文件级节点，不从截断语法提取符号或调用；整文件的相对导入可连接到已选片段的文件节点。JS/TS 整文件的函数重载与 interface 声明合并不会生成重复节点。warnings 报告候选文件、成功读取文件、跳过文件、来源快照数及正文预算，不能把来源数称为文件总数。超过材料契约的大仓库仍按模块分别交付，尚无自动分包合并。生成 JSON 包含所选源码快照，原 JSON 需按其内容保管。
 
 ### 不依赖 HTML 的 Agent 命令
 
@@ -83,6 +114,10 @@ npm run cli -- export examples/cache-project.ahatrace.json --include-source -o .
 npm run cli -- context .local/project.json
 npm run cli -- context .local/project.json --query cache --include-source
 npm run cli -- context .local/project.json --from file:main.ts --to file:database.ts
+
+# 局部问题以关键词或明确节点为锚点，沿依赖与调用入口组织阅读
+npm run cli -- plan .local/project.json --query cache --question "理解缓存机制" --limit 12
+npm run cli -- plan .local/project.json --nodes file:cache.ts --audience experienced
 
 # 当前 Agent 写好草稿后合并；草稿格式见 Skill reference
 npm run cli -- lesson .local/project.json --draft .local/lesson.json -o .local/learned.json
@@ -99,11 +134,72 @@ npm run cli -- simulate retry --params '{"idempotent":true}'
 npm run cli -- simulate ttl --params '{"keys":200,"jitter":0,"seed":42}'
 ```
 
-context、simulate、markdown 默认写 stdout，可用 `-o` 写入文件。context 的 query、nodes、from/to 三种范围互斥；默认前 12 节点，可用 `--limit 1–50` 调整。无匹配不会回退到无关节点。有向路径不可达或超过上限时明确失败。
+search、context、simulate、markdown 默认写 stdout，可用 `-o` 写入文件。context 的 query、nodes、from/to 三种范围互斥；默认前 12 节点，可用 `--limit 1–50` 调整。无匹配不会回退到无关节点。有向路径不可达或超过上限时明确失败。
 
 context 默认只含来源元数据；`--include-source` 每来源至多 3000 字符、总计 24000 字符，截断会标记。若要核对完整代码，由 Agent 读取来源文件或原始快照。simulate 只接受对应模型的范围内整数和 JSON boolean，未知参数拒绝，返回实际参数、指标、帧、结论和假设。
 
+plan 的 `--query` 与 `--nodes` 互斥；关键词匹配名称、摘要与职责层，`--question` 只提供任务描述，不自动检索语义。聚焦时分别追踪锚点的依赖与调用入口，不展开入口的无关依赖；多个匹配全部保留并提示消歧，无匹配直接失败。默认新手 8 步、熟练读者按职责层聚合为最多 6 步，`--limit 1–50` 调整上限。步骤附已有精确来源；返回的 `scope` 说明锚点、相关节点、歧义关系和因步骤预算省略的节点。`scope.truncated=true` 时继续补读，不能将计划称为完整语义分析或实际调用轨迹。
+
 `lesson` 接收完整 Concept 外加 `nodeIds`，原项目不变。重复 ID 默认拒绝，明确更新时加 `--replace`，节点关联按新草稿更新。结构通过不表示事实经过专家审校。契约与完整示例见 [Skill 创作参考](../skills/ahatrace/references/authoring.md)。
+
+### 本地检索与同名消歧
+
+名称或位置不明确时先检索，再把核对过的 nodeId 交给 context/plan：
+
+```bash
+npm run cli -- search .local/project.json --query loadSingleflight
+# 名称相同，用已确认的来源路径增加条件
+npm run cli -- search .local/project.json --query 'loadSingleflight cache.ts'
+# 明确开启已保存正文的检索和命中窗口
+npm run cli -- search .local/project.json --query 'inFlight.delete' --include-source --limit 20
+# 以下 ID 以实际检索结果为准
+npm run cli -- context .local/project.json --nodes symbol:cache.ts:loadSingleflight
+npm run cli -- plan .local/project.json --nodes symbol:cache.ts:loadSingleflight
+```
+
+search 按空格拆分字面词，所有词都需匹配；不支持正则、语义向量或自动依赖扩展。查询最多 300 字符、12 个去重词。默认检索节点 ID/原始 ID、名称、来源路径、标签、职责摘要、层与语言说明，不检索或返回来源正文。精确名称、标识与路径优先于职责文本，返回 score 和逐词 signals；分数是排序依据，不是正确率。结果默认 12 条，`--limit 1–50` 调整；totalMatches/truncated 公开省略，ambiguities 保留所有匹配中的同名 ID，即使结果被裁剪也不会静默选取一个符号。
+
+`--include-source` 同时检索已保存快照的正文，来源有精确 sourceRefs 时仅在该节点范围内匹配，避免把另一个函数的实现归给当前节点。返回的 sources[].snippets 含真实 line/endLine、UTF-16 column/endColumn（从 1 开始，结束列不包含）、hitColumn 和 text；长行窗口围绕命中裁剪，保留 CRLF 中的回车。同一来源在整次响应内最多返回 3000 字符，总计 24000 字符，每个结果的每份来源最多 3 个窗口、每窗口最多 600 字符；每词每来源范围取首个命中，不列出全部出现位置。sourceTextTruncated/snippetsOmitted 和正文缺失诊断提示补读，窗口不等于完整声明。正文搜索只读 JSON 快照，不读取当前本地文件；先用 verify-sources 核验新鲜度。无匹配、空查询或非法参数直接失败，保留已有输出；无匹配不代表项目没有该功能。
+
+### 来源变化与复核范围
+
+代码更新后，用原材料与原扫描根目录生成复核清单：
+
+```bash
+npm run cli -- impact .local/visual.json --repo-root /原扫描根目录
+# 需要时补充静态调用入口/关系端点，并调整展示数量
+npm run cli -- impact .local/visual.json --repo-root /原扫描根目录 \
+  --include-callers --limit 100 -o .local/impact.json
+# 显式附带新旧源码差异；报告可能含私有源码，保留在本地
+npm run cli -- impact .local/visual.json --repo-root /原扫描根目录 \
+  --include-diff -o .local/impact-diff.json
+```
+
+impact 先复用 verify-sources 核验所有来源，再由 core 追踪复核候选。它不改写原材料、hash、讲解或图解，不自动执行目标项目。发现待复核项仍属于成功生成报告，退出码为 0；参数/输入/根目录错误返回非零并保留旧输出。需要按过期来源阻断流程时使用 verify-sources 或 finalize。
+
+| basis     | 表示什么                                                  |
+| --------- | --------------------------------------------------------- |
+| source    | 对象直接引用了 stale 或 unverified 来源                   |
+| reference | 知识点关联、前置概念依赖、导览或图解/图内对象引用需要复核 |
+| structure | 显式开启后沿静态调用/归属入口，或直接受影响关系的端点追踪 |
+
+`triggerStatus` 属于触发来源，`triggerSourceIds` 保留合并后的原因，`via` 展示一条直接关联依据；这些字段不表示对象已经错误。current/stale/unverified 的含义与来源核验一致，缺 hash 的 unverified 不能解释为“已变化”。内容引用默认传播到知识点的后续依赖、导览与图解；静态入口仅沿 imports/calls/depends_on/contains 回溯，尊重双向/无向标记，不展开入口的无关依赖。直接受影响的关系在显式开启时会附带端点候选；歧义关系单独列出，不用图谱权重推断正确概率。
+
+报告中的 `state` 区分 current-sources、needs-review 和 no-sources。`summary` 的来源状态、对象种类和依据计数基于完整传播；默认只展示 50 项，`--limit 1–200` 调整，`truncated/omittedItems` 公开省略。超过上限时按模块缩小材料范围，不能把展示清单称为全量。未被内容引用的异常来源也会保留在 unreferencedSourceIds。整文件 hash 变化会保守地要求复核其全部直接引用；片段只核验保存的真实范围。
+
+默认报告不返回源码正文。`--include-diff` 在 `sources[].diff` 附带按行比较的增删块，沿用同一次核验读取；不会额外执行目标代码。需要使用保留完整快照正文的本地创作材料，例如 `visual.json`；默认成品 `project.json` 已去掉正文，来源漂移时只能提示基线不可用，不能恢复历史代码。
+
+| diff.status | 含义                                                                           |
+| ----------- | ------------------------------------------------------------------------------ |
+| unchanged   | 当前来源 hash 一致，或可比较的窗口文本一致；仍须查看外层来源状态与原因         |
+| compared    | 已计算文本差异；查看 precision、hunks 和省略信息                               |
+| unavailable | 缺少可核对的正文/hash、基线不一致、路径未映射、读取失败或超限；reason 给出原因 |
+
+每块的 `before/after` 包含新旧 `startLine`、`lineCount`、`text` 和正文 `truncated`；`lineCount: 0` 表示插入/删除锚点，不是实际存在的一行。片段使用原行号窗口，不自动寻找移动后的代码，窗口前插入行也会触发差异。当前文件短于整个窗口起点时明确不可比较；只缩短窗口末尾时可返回删除块。文本一致不消除行号引用等其他核验问题。
+
+差异每侧输入最多 160000 个 UTF-16 字符；先剥离公共首尾，剩余行对齐最多 1000000 个单元，超出后公开 `precision: coarse`，仅把首尾之间作为整体替换，增删行数不代表最小修改量。每来源最多展示 20 块、3000 字符新旧正文，单次核验正文总量最多 24000 字符；`totalHunks/omittedHunks/truncated` 公开省略，省略正文时仍保留已展示块的位置和行数。对象的 `--limit` 与差异预算相互独立，差异不会缩小复核范围或证明未命中行的讲解仍然正确。
+
+按报告补读实际源码、重新扫描所需范围并修改讲解/图解草稿，validate 后重新 finalize 到新目录。报告是复核辅助，不能据此宣称完成了增量重建、语义重新验证或生产影响分析。
 
 ### 图解创作与导出
 

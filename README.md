@@ -93,7 +93,13 @@ Five generated demos cover a cache request, singleflight, retry, TTL, and a docu
 
 ## Scope and data
 
-The scanner reads local text without executing the target project. It supports limited JS/TS AST analysis; other supported languages receive file-level nodes. Scan a focused directory: the current limits are 150 candidate files and 6 MiB of source text. Static relationships and teaching simulations do not prove production behavior or learning gains.
+The scanner reads local text without executing the target project. It supports limited JS/TS AST analysis; other supported languages receive file-level nodes. Repeat `--source` to select root-relative files, directories or `file.ts:20-60` excerpts under one repository root; excerpts preserve real line ranges and hashes, with file-level nodes only. Default budgets are 150 candidate files and 6 MiB of source text; configure them with `--max-files` and `--max-bytes` (0 removes the corresponding budget). The material contract still caps each package at 500 sources, 2000 nodes, 8000 edges and 8 MiB JSON. Analyze larger repositories in separate module packages. The Skill standardizes scope, evidence, main flows, counterexamples and delivery review; convergence across agents has not been empirically verified. Static relationships and teaching simulations do not prove production behavior or learning gains.
+
+Use `search --query` for ranked name/path lookup with match reasons and same-name candidates; explicit `--include-source` searches saved source ranges and returns bounded hit windows. Pass a verified node ID to `context` or `plan`. Search scores express lexical relevance, not correctness.
+
+JS/TS scanning recognizes top-level arrows and function expressions, default function entries and explicit re-export aliases. In-memory symbol binding uses selected snapshots only, excludes shadowed names and reports unresolved or conflicting exports. It does not load the target tsconfig or dependencies. Try `examples/function-entry`; see [coverage and limitations](docs/USAGE.md#扫描覆盖范围).
+
+When sources change, `impact --repo-root` identifies review candidates across nodes, lessons, tours and diagrams; optional `--include-callers` follows static caller entries. Add `--include-diff` for bounded before/after source snippets with actual line coordinates, using retained local snapshots. It preserves the original material and distinguishes evidence from references and structural associations.
 
 The tool has no telemetry. Material read by the skill enters your current agent context and follows that host's data policies. Raw scan JSON can contain source text; sharing exports omit source bodies by default. The optional `explain --ai` adapter sends a request only when explicitly invoked with your model configuration. Read [SECURITY.md](SECURITY.md) before sharing sensitive material.
 

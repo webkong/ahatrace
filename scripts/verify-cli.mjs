@@ -42,6 +42,318 @@ try {
   await cli(['scan', 'examples/cache-service', '-o', output('scanned.json')]);
   await cli(['validate', output('scanned.json')]);
   checks.push('scan+validate');
+  await cli(['scan', 'examples/function-entry', '-o', output('function-entry.json')]);
+  await cli(['validate', output('function-entry.json')]);
+  const functionEntry = JSON.parse(await readFile(output('function-entry.json'), 'utf8'));
+  assert.ok(functionEntry.nodes.some((n) => n.id === 'symbol:service.ts:default'));
+  assert.ok(
+    !functionEntry.edges.some(
+      (e) => e.kind === 'calls' && e.source === 'symbol:main.ts:withLocalLoader',
+    ),
+  );
+  await cli([
+    'context',
+    output('function-entry.json'),
+    '--from',
+    'symbol:main.ts:main',
+    '--to',
+    'symbol:storage/store.ts:getRecord',
+    '-o',
+    output('function-context.json'),
+  ]);
+  const functionContext = JSON.parse(await readFile(output('function-context.json'), 'utf8'));
+  assert.deepEqual(functionContext.path, [
+    'symbol:main.ts:main',
+    'symbol:service.ts:default',
+    'symbol:storage/store.ts:getRecord',
+  ]);
+  assert.ok(functionContext.edges.every((e) => e.evidence === 'inferred' && e.sourceRefs.length));
+  await cli([
+    'verify-sources',
+    output('function-entry.json'),
+    '--repo-root',
+    'examples/function-entry',
+    '-o',
+    output('function-sources.json'),
+  ]);
+  assert.ok(
+    JSON.parse(await readFile(output('function-sources.json'), 'utf8')).checks.every(
+      (c) => c.status === 'current',
+    ),
+  );
+  checks.push(
+    'arrow entry, default import and re-export alias form a sourced candidate path; shadowed local parameter is excluded',
+  );
+  await cli([
+    'search',
+    output('scanned.json'),
+    '--query',
+    'loadSingleflight',
+    '-o',
+    output('search.json'),
+  ]);
+  const rankedSearch = JSON.parse(await readFile(output('search.json'), 'utf8'));
+  assert.equal(rankedSearch.matches[0].nodeId, 'symbol:cache.ts:loadSingleflight');
+  assert.equal(rankedSearch.matches[0].signals[0].field, 'label');
+  assert.equal(rankedSearch.bodySearch.enabled, false);
+  assert.ok(
+    rankedSearch.matches.every((m) =>
+      m.sources.every((s) => !('content' in s) && !('snippets' in s)),
+    ),
+  );
+  const searchGuard = await readFile(output('search.json'), 'utf8');
+  for (const options of [
+    [],
+    ['--query', ' '],
+    ['--query', 'not-a-real-name'],
+    ['--query', 'loadSingleflight', '--limit', '0'],
+    ['--query', 'loadSingleflight', '--limit', 'NaN'],
+    ['--query', 'loadSingleflight', '--nodes', 'file:cache.ts'],
+  ]) {
+    await cli(['search', output('scanned.json'), ...options, '-o', output('search.json')], 1);
+    assert.equal(await readFile(output('search.json'), 'utf8'), searchGuard);
+  }
+  checks.push(
+    'ranked metadata search exposes literal match reasons; missing/invalid queries preserve existing output',
+  );
+  await cli([
+    'plan',
+    output('scanned.json'),
+    '--nodes',
+    'symbol:cache.ts:loadSingleflight',
+    '--limit',
+    '1',
+    '-o',
+    output('focused-plan.json'),
+  ]);
+  const focusedPlan = JSON.parse(await readFile(output('focused-plan.json'), 'utf8'));
+  assert.deepEqual(focusedPlan.scope.anchorNodeIds, ['symbol:cache.ts:loadSingleflight']);
+  assert.equal(focusedPlan.scope.truncated, true);
+  assert.ok(focusedPlan.steps[0].sourceRefs.length > 0);
+  const planGuard = await readFile(output('focused-plan.json'), 'utf8');
+  for (const options of [
+    ['--query', 'does-not-exist'],
+    ['--query', ' '],
+    ['--nodes', 'missing'],
+    ['--nodes', 'file:cache.ts', '--query', 'cache'],
+    ['--limit', '0'],
+    ['--limit', 'NaN'],
+  ]) {
+    await cli(['plan', output('scanned.json'), ...options, '-o', output('focused-plan.json')], 1);
+    assert.equal(await readFile(output('focused-plan.json'), 'utf8'), planGuard);
+  }
+  checks.push('focused reading plan exposes evidence/omissions and invalid scope preserves output');
+  await cli([
+    'scan',
+    'examples/cache-service',
+    '--max-files',
+    '0',
+    '--max-bytes',
+    '0',
+    '-o',
+    output('unbudgeted.json'),
+  ]);
+  await cli(['validate', output('unbudgeted.json')]);
+  const budgetGuard = output('budget-guard.json');
+  await writeFile(budgetGuard, 'KEEP-BUDGET-GUARD');
+  for (const options of [
+    ['--max-files', '1'],
+    ['--max-bytes', '1'],
+    ['--max-files', '-1'],
+    ['--max-files', '1.5'],
+    ['--max-bytes', 'NaN'],
+    ['--max-files', ''],
+  ]) {
+    await cli(['scan', 'examples/cache-service', ...options, '-o', budgetGuard], 1);
+    assert.equal(await readFile(budgetGuard, 'utf8'), 'KEEP-BUDGET-GUARD');
+  }
+  checks.push('scan budgets configurable; invalid/over-budget scans preserve existing output');
+
+  await mkdir(output('scope/web'), { recursive: true });
+  await mkdir(output('scope/server'), { recursive: true });
+  await writeFile(
+    output('scope/web/main.ts'),
+    "import { work } from '../server/service';\nexport function main() { return work(); }\n",
+  );
+  await writeFile(
+    output('scope/server/service.ts'),
+    '// header\nexport function work() {}\n// selected\n// outside\n',
+  );
+  await cli([
+    'scan',
+    output('scope'),
+    '--source',
+    'web',
+    '--source',
+    'server/service.ts:2-3',
+    '--source',
+    './server/service.ts:2-2',
+    '--max-files',
+    '2',
+    '-o',
+    output('selected.json'),
+  ]);
+  await cli(['validate', output('selected.json')]);
+  await cli([
+    'verify-sources',
+    output('selected.json'),
+    '--repo-root',
+    output('scope'),
+    '-o',
+    output('selected-checks.json'),
+  ]);
+  const selected = JSON.parse(await readFile(output('selected.json'), 'utf8'));
+  assert.equal(selected.sources.length, 2);
+  assert.equal(selected.sources[1].startLine, 2);
+  assert.equal(selected.sources[1].endLine, 3);
+  assert.ok(selected.edges.some((e) => e.kind === 'imports'));
+  assert.ok(!selected.nodes.some((n) => n.id === 'symbol:server/service.ts:work'));
+  assert.ok(
+    JSON.parse(await readFile(output('selected-checks.json'), 'utf8')).checks.every(
+      (c) => c.status === 'current',
+    ),
+  );
+  const selectedGuard = await readFile(output('selected.json'), 'utf8');
+  await cli([
+    'search',
+    output('selected.json'),
+    '--query',
+    'work',
+    '--include-source',
+    '-o',
+    output('body-search.json'),
+  ]);
+  const bodySearch = JSON.parse(await readFile(output('body-search.json'), 'utf8'));
+  assert.ok(
+    bodySearch.matches.some((m) =>
+      m.sources.some(
+        (s) =>
+          s.path === 'server/service.ts' &&
+          s.snippets.some((snippet) => snippet.line === 2 && snippet.text.includes('work')),
+      ),
+    ),
+  );
+  checks.push(
+    'explicit body search returns actual excerpt hit lines without parsing the excerpt as a symbol',
+  );
+  await cli([
+    'impact',
+    output('selected.json'),
+    '--repo-root',
+    output('scope'),
+    '-o',
+    output('impact.json'),
+  ]);
+  assert.equal(JSON.parse(await readFile(output('impact.json'), 'utf8')).state, 'current-sources');
+  const originalService = await readFile(output('scope/server/service.ts'), 'utf8');
+  try {
+    await writeFile(
+      output('scope/server/service.ts'),
+      originalService + '// outside selected lines\n',
+    );
+    await cli([
+      'impact',
+      output('selected.json'),
+      '--repo-root',
+      output('scope'),
+      '-o',
+      output('impact.json'),
+    ]);
+    assert.equal(
+      JSON.parse(await readFile(output('impact.json'), 'utf8')).state,
+      'current-sources',
+    );
+    await writeFile(
+      output('scope/server/service.ts'),
+      originalService.replace('work() {}', 'work() { return 2; }'),
+    );
+    await cli([
+      'impact',
+      output('selected.json'),
+      '--repo-root',
+      output('scope'),
+      '--include-callers',
+      '--limit',
+      '1',
+      '-o',
+      output('impact.json'),
+    ]);
+    const impact = JSON.parse(await readFile(output('impact.json'), 'utf8'));
+    assert.equal(impact.state, 'needs-review');
+    assert.equal(impact.summary.sourceStatus.stale, 1);
+    assert.ok(impact.summary.totalItems > impact.items.length && impact.truncated);
+    assert.equal(impact.items[0].key, 'node:file:server/service.ts');
+    assert.equal(impact.items[0].basis, 'source');
+    assert.equal(impact.includeDiff, false);
+    assert.ok(impact.sources.every((s) => !('diff' in s)));
+    await cli([
+      'impact',
+      output('selected.json'),
+      '--repo-root',
+      output('scope'),
+      '--include-callers',
+      '--include-diff',
+      '--limit',
+      '1',
+      '-o',
+      output('impact.json'),
+    ]);
+    const detailedImpact = JSON.parse(await readFile(output('impact.json'), 'utf8'));
+    assert.equal(detailedImpact.includeDiff, true);
+    assert.deepEqual(detailedImpact.items, impact.items);
+    assert.deepEqual(detailedImpact.summary, impact.summary);
+    const difference = detailedImpact.sources.find((s) => s.path === 'server/service.ts').diff;
+    assert.equal(difference.status, 'compared');
+    assert.equal(difference.scope, 'excerpt');
+    assert.equal(difference.hunks[0].before.startLine, 2);
+    assert.equal(difference.hunks[0].after.startLine, 2);
+    assert.equal(difference.hunks[0].before.text, 'export function work() {}\n');
+    assert.equal(difference.hunks[0].after.text, 'export function work() { return 2; }\n');
+    const stripped = structuredClone(selected);
+    stripped.sources.forEach((s) => {
+      s.content = '';
+    });
+    await writeFile(output('stripped.json'), JSON.stringify(stripped));
+    await cli([
+      'impact',
+      output('stripped.json'),
+      '--repo-root',
+      output('scope'),
+      '--include-diff',
+      '-o',
+      output('stripped-impact.json'),
+    ]);
+    const unavailable = JSON.parse(
+      await readFile(output('stripped-impact.json'), 'utf8'),
+    ).sources.find((s) => s.path === 'server/service.ts').diff;
+    assert.equal(unavailable.status, 'unavailable');
+    assert.ok(unavailable.reason.includes('移除'));
+    assert.equal(await readFile(output('selected.json'), 'utf8'), selectedGuard);
+    const impactGuard = await readFile(output('impact.json'), 'utf8');
+    for (const options of [
+      [],
+      ['--repo-root', output('missing-root')],
+      ['--repo-root', output('scope'), '--limit', '0'],
+      ['--repo-root', output('scope'), '--limit', 'NaN'],
+    ]) {
+      await cli(['impact', output('selected.json'), ...options, '-o', output('impact.json')], 1);
+      assert.equal(await readFile(output('impact.json'), 'utf8'), impactGuard);
+    }
+  } finally {
+    await writeFile(output('scope/server/service.ts'), originalService);
+  }
+  checks.push(
+    'impact verifies real excerpt drift, excludes outside-range edits, expands callers before display limits and preserves material/output on failure',
+    'explicit source diffs retain real before/after lines, expose removed baselines and leave review candidates unchanged; default reports omit source text',
+  );
+  for (const source of ['../outside.ts', 'server/service.ts:8-9', 'missing.ts', 'web:1-2']) {
+    await cli(['scan', output('scope'), '--source', source, '-o', output('selected.json')], 1);
+    assert.equal(await readFile(output('selected.json'), 'utf8'), selectedGuard);
+  }
+  checks.push(
+    'repeatable source selections merge real line ranges, preserve root/import direction and reject invalid selections without overwriting',
+  );
+
   for (const name of ['graphify', 'understand-anything']) {
     await cli(['import', `examples/imports/${name}.json`, '-o', output(`${name}.json`)]);
     await cli(['validate', output(`${name}.json`)]);

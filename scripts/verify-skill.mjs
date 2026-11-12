@@ -87,8 +87,208 @@ try {
   checks.push(
     'complete skill installation is idempotent and runnable from a different directory with spaces',
   );
+  await cp(path.join(root, 'examples/function-entry'), path.join(target, 'function-entry'), {
+    recursive: true,
+  });
+  await cli(['scan', './function-entry', '-o', '.ahatrace/function-entry.json']);
+  const functionEntry = await json('function-entry.json');
+  assert.ok(
+    !functionEntry.edges.some(
+      (e) => e.kind === 'calls' && e.source === 'symbol:main.ts:withLocalLoader',
+    ),
+  );
+  const defaultSearch = JSON.parse(
+    await cli(['search', '.ahatrace/function-entry.json', '--query', 'default service.ts']),
+  );
+  assert.equal(defaultSearch.matches[0].nodeId, 'symbol:service.ts:default');
+  const entryContext = JSON.parse(
+    await cli([
+      'context',
+      '.ahatrace/function-entry.json',
+      '--from',
+      'symbol:main.ts:main',
+      '--to',
+      'symbol:storage/store.ts:getRecord',
+    ]),
+  );
+  assert.deepEqual(entryContext.path, [
+    'symbol:main.ts:main',
+    'symbol:service.ts:default',
+    'symbol:storage/store.ts:getRecord',
+  ]);
+  const entryPlan = JSON.parse(
+    await cli([
+      'plan',
+      '.ahatrace/function-entry.json',
+      '--nodes',
+      'symbol:storage/store.ts:getRecord',
+    ]),
+  );
+  assert.ok(entryPlan.scope.relatedNodeIds.includes('symbol:service.ts:default'));
+  assert.ok(entryPlan.scope.relatedNodeIds.includes('symbol:main.ts:main'));
+  const entrySources = JSON.parse(
+    await cli(['verify-sources', '.ahatrace/function-entry.json', '--repo-root', 'function-entry']),
+  );
+  assert.ok(entrySources.checks.every((c) => c.status === 'current'));
+  checks.push(
+    'installed Skill scans arrows, default exports and re-export aliases, excludes shadowed calls and follows the sourced chain through search/context/plan offline',
+  );
   await cli(['scan', './src', '-o', '.ahatrace/project.json']);
   const project = await json('project.json');
+  await cli([
+    'plan',
+    '.ahatrace/project.json',
+    '--nodes',
+    'symbol:cache.ts:loadSingleflight',
+    '--question',
+    '理解同 Key 共享条件',
+    '--limit',
+    '50',
+    '-o',
+    '.ahatrace/focused-plan.json',
+  ]);
+  const focusedPlan = await json('focused-plan.json');
+  assert.deepEqual(focusedPlan.scope.anchorNodeIds, ['symbol:cache.ts:loadSingleflight']);
+  assert.ok(focusedPlan.steps[0].sourceRefs.length > 0);
+  assert.ok(!focusedPlan.scope.relatedNodeIds.includes('file:retry.ts'));
+  assert.ok(!focusedPlan.scope.relatedNodeIds.includes('file:ttl.ts'));
+  const planGuard = await readFile(output('focused-plan.json'), 'utf8');
+  await cli(
+    [
+      'plan',
+      '.ahatrace/project.json',
+      '--query',
+      'not-a-real-topic',
+      '-o',
+      '.ahatrace/focused-plan.json',
+    ],
+    1,
+  );
+  assert.equal(await readFile(output('focused-plan.json'), 'utf8'), planGuard);
+  checks.push(
+    'focused plan follows relevant calls with exact evidence and rejects missing scope without overwriting',
+  );
+  await mkdir(path.join(target, 'server'), { recursive: true });
+  await writeFile(
+    path.join(target, 'server/service.ts'),
+    Array.from({ length: 1600 }, (_, i) => `// line ${i + 1} ${'x'.repeat(60)}`).join('\n'),
+  );
+  await cli([
+    'scan',
+    '.',
+    '--source',
+    'src/cache.ts',
+    '--source',
+    'src/database.ts',
+    '--source',
+    'server/service.ts:2-3',
+    '--source',
+    'server/service.ts:7-7',
+    '--max-files',
+    '3',
+    '-o',
+    '.ahatrace/selected.json',
+  ]);
+  const selected = await json('selected.json');
+  assert.equal(selected.sources.length, 4);
+  assert.equal(selected.nodes.filter((n) => n.id === 'file:server/service.ts').length, 1);
+  assert.deepEqual(
+    selected.sources.filter((s) => s.hashScope === 'excerpt').map((s) => [s.startLine, s.endLine]),
+    [
+      [2, 3],
+      [7, 7],
+    ],
+  );
+  const selectedSourceChecks = JSON.parse(
+    await cli(['verify-sources', '.ahatrace/selected.json', '--repo-root', '.']),
+  );
+  assert.equal(selectedSourceChecks.checks.length, 4);
+  assert.ok(selectedSourceChecks.checks.every((c) => c.status === 'current'));
+  const selectedPlan = JSON.parse(
+    await cli([
+      'plan',
+      '.ahatrace/selected.json',
+      '--nodes',
+      'file:server/service.ts',
+      '--limit',
+      '1',
+    ]),
+  );
+  assert.equal(selectedPlan.steps[0].sourceRefs.length, 2);
+  const selectedGuard = await readFile(output('selected.json'), 'utf8');
+  await cli(
+    ['scan', '.', '--source', 'server/service.ts:9000-9001', '-o', '.ahatrace/selected.json'],
+    1,
+  );
+  assert.equal(await readFile(output('selected.json'), 'utf8'), selectedGuard);
+  checks.push(
+    'installed Skill selects multiple modules and large-file excerpts under one root, verifies exact sources and preserves output on invalid ranges',
+  );
+  const foundSymbol = JSON.parse(
+    await cli(['search', '.ahatrace/project.json', '--query', 'loadSingleflight']),
+  );
+  assert.equal(foundSymbol.matches[0].nodeId, 'symbol:cache.ts:loadSingleflight');
+  assert.equal(foundSymbol.bodySearch.enabled, false);
+  const excerptSearch = JSON.parse(
+    await cli([
+      'search',
+      '.ahatrace/selected.json',
+      '--query',
+      'server/service.ts line 7',
+      '--include-source',
+    ]),
+  );
+  assert.equal(excerptSearch.matches[0].nodeId, 'file:server/service.ts');
+  assert.ok(
+    excerptSearch.matches[0].sources.some((s) =>
+      s.snippets.some((snippet) => snippet.line === 7 && snippet.text.includes('line 7')),
+    ),
+  );
+  await writeFile(path.join(target, 'server/first.ts'), 'export function load() { return 1; }\n');
+  await writeFile(path.join(target, 'server/second.ts'), 'export function load() { return 2; }\n');
+  await cli([
+    'scan',
+    '.',
+    '--source',
+    'server/first.ts',
+    '--source',
+    'server/second.ts',
+    '-o',
+    '.ahatrace/ambiguous.json',
+  ]);
+  const ambiguousSearch = JSON.parse(
+    await cli(['search', '.ahatrace/ambiguous.json', '--query', 'load', '--limit', '1']),
+  );
+  assert.equal(ambiguousSearch.totalMatches, 2);
+  assert.equal(ambiguousSearch.ambiguities[0].nodeIds.length, 2);
+  const disambiguated = JSON.parse(
+    await cli(['search', '.ahatrace/ambiguous.json', '--query', 'load server/second.ts']),
+  );
+  assert.equal(disambiguated.matches.length, 1);
+  const pickedId = disambiguated.matches[0].nodeId;
+  const pickedPlan = JSON.parse(
+    await cli(['plan', '.ahatrace/ambiguous.json', '--nodes', pickedId]),
+  );
+  assert.deepEqual(pickedPlan.scope.anchorNodeIds, ['symbol:server/second.ts:load']);
+  const pickedContext = JSON.parse(
+    await cli(['context', '.ahatrace/ambiguous.json', '--nodes', pickedId]),
+  );
+  assert.equal(pickedContext.sources[0].path, 'server/second.ts');
+  await cli(
+    [
+      'search',
+      '.ahatrace/ambiguous.json',
+      '--query',
+      'not-a-real-name',
+      '-o',
+      '.ahatrace/selected.json',
+    ],
+    1,
+  );
+  assert.equal(await readFile(output('selected.json'), 'utf8'), selectedGuard);
+  checks.push(
+    'installed Skill searches metadata and excerpt bodies, reports same-name candidates before clipping and passes an explicitly disambiguated node to context/plan without network',
+  );
   const overview = JSON.parse(await cli(['context', '.ahatrace/project.json']));
   assert.ok(overview.nodes.length > 0);
   assert.ok(overview.sources.every((source) => !('content' in source) && !('excerpt' in source)));
@@ -194,6 +394,83 @@ try {
     '-o',
     '.ahatrace/visual.json',
   ]);
+  const currentImpact = JSON.parse(
+    await cli(['impact', '.ahatrace/visual.json', '--repo-root', 'src']),
+  );
+  assert.equal(currentImpact.state, 'current-sources');
+  assert.equal(currentImpact.summary.totalItems, 0);
+  const visualGuard = await readFile(output('visual.json'), 'utf8');
+  const cacheFile = path.join(target, 'src/cache.ts');
+  const savedCache = await readFile(cacheFile, 'utf8');
+  try {
+    await writeFile(cacheFile, savedCache + '\n// controlled source drift for review\n');
+    await cli([
+      'impact',
+      '.ahatrace/visual.json',
+      '--repo-root',
+      'src',
+      '--include-callers',
+      '-o',
+      '.ahatrace/impact.json',
+    ]);
+    const impact = await json('impact.json');
+    assert.equal(impact.state, 'needs-review');
+    assert.equal(impact.summary.sourceStatus.stale, 1);
+    assert.ok(impact.items.some((i) => i.kind === 'diagram'));
+    assert.ok(impact.items.some((i) => i.key === `concept:${draft.id}` && i.basis === 'source'));
+    assert.ok(impact.items.some((i) => i.key === 'node:file:main.ts' && i.basis === 'structure'));
+    assert.ok(!impact.items.some((i) => i.key === 'node:file:retry.ts'));
+    assert.ok(impact.sources.every((s) => !('diff' in s)));
+    await cli([
+      'impact',
+      '.ahatrace/visual.json',
+      '--repo-root',
+      'src',
+      '--include-callers',
+      '--include-diff',
+      '-o',
+      '.ahatrace/impact-diff.json',
+    ]);
+    const diffReport = await json('impact-diff.json');
+    assert.deepEqual(diffReport.items, impact.items);
+    assert.deepEqual(diffReport.summary, impact.summary);
+    const difference = diffReport.sources.find((s) => s.path === 'cache.ts').diff;
+    assert.equal(difference.status, 'compared');
+    assert.equal(difference.scope, 'file');
+    assert.equal(difference.precision, 'line');
+    assert.ok(difference.hunks.some((h) => h.after.text.includes('controlled source drift')));
+    const appended = difference.hunks[0];
+    const originalLineCount = savedCache.split('\n').length - (savedCache.endsWith('\n') ? 1 : 0);
+    assert.equal(appended.before.startLine, originalLineCount + 1);
+    assert.equal(appended.before.lineCount, 0);
+    assert.equal(appended.after.startLine, originalLineCount + 1);
+    assert.equal(await readFile(output('visual.json'), 'utf8'), visualGuard);
+    const impactGuard = await readFile(output('impact.json'), 'utf8');
+    await cli(
+      [
+        'impact',
+        '.ahatrace/visual.json',
+        '--repo-root',
+        'src',
+        '--limit',
+        '0',
+        '-o',
+        '.ahatrace/impact.json',
+      ],
+      1,
+    );
+    assert.equal(await readFile(output('impact.json'), 'utf8'), impactGuard);
+  } finally {
+    await writeFile(cacheFile, savedCache);
+  }
+  const restoredImpact = JSON.parse(
+    await cli(['impact', '.ahatrace/visual.json', '--repo-root', 'src']),
+  );
+  assert.equal(restoredImpact.state, 'current-sources');
+  checks.push(
+    'installed Skill traces controlled source drift to lessons, diagrams and optional caller entries, preserves material/output and returns to current after byte restoration',
+    'installed Skill returns opt-in source diffs with actual append coordinates and identical review scope, without network or target execution',
+  );
   await cli(['guide', '.ahatrace/visual.json', '-o', '.ahatrace/package']);
   const visualGuide = await readFile(output('package/guide.md'), 'utf8');
   const imagePaths = [...visualGuide.matchAll(/!\[.*?\]\((diagrams\/[^)]+\.svg)\)/g)].map(

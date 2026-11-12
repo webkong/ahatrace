@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { scanRepository } from '../src/node/scanner';
 import { writeAtomic } from '../src/node/files';
 import { authorExplanation } from '../src/node/author';
-import { validateProject } from '../src/core/project';
+import { parseProjectJSON, validateProject } from '../src/core/project';
 import fixture from '../examples/cache-project.ahatrace.json';
 const dirs: string[] = [];
 afterEach(async () => {
@@ -71,7 +71,52 @@ describe('本地扫描与交付', () => {
     const root = await folder();
     await expect(scanRepository(root)).rejects.toThrow('没有');
     await writeFile(path.join(root, 'a.ts'), 'export const a = 1;');
-    await expect(scanRepository(root, { maxFiles: 0 })).rejects.toThrow('超过');
+    await writeFile(path.join(root, 'b.ts'), 'export const b = 2;');
+    await expect(scanRepository(root, { maxFiles: 1 })).rejects.toThrow('超过');
+  });
+  it('可提高或取消默认候选预算，输出仍能通过同一输入边界读取', async () => {
+    const root = await folder();
+    await Promise.all(
+      Array.from({ length: 151 }, (_, i) =>
+        writeFile(path.join(root, `file-${i}.ts`), `export const value = ${i};`),
+      ),
+    );
+    await expect(scanRepository(root)).rejects.toThrow('150');
+    for (const maxFiles of [151, 0]) {
+      const project = await scanRepository(root, { maxFiles });
+      expect(project.sources).toHaveLength(151);
+      expect(
+        validateProject(parseProjectJSON(JSON.stringify(project, null, 2))).sources,
+      ).toHaveLength(151);
+      expect(project.warnings.some((w) => w.includes('151 个候选文件'))).toBe(true);
+    }
+  });
+  it('正文预算独立配置并拒绝无效预算', async () => {
+    const root = await folder();
+    await writeFile(path.join(root, 'readme.md'), '中文内容');
+    await expect(scanRepository(root, { maxBytes: 1 })).rejects.toThrow('--max-bytes');
+    expect((await scanRepository(root, { maxBytes: 0 })).sources).toHaveLength(1);
+    expect((await scanRepository(root, { maxBytes: 12 })).sources).toHaveLength(1);
+    for (const value of [-1, 1.5, Infinity, NaN]) {
+      await expect(scanRepository(root, { maxFiles: value })).rejects.toThrow('非负安全整数');
+      await expect(scanRepository(root, { maxBytes: value })).rejects.toThrow('非负安全整数');
+    }
+  });
+  it('取消候选预算仍拒绝超过契约的来源数量，不静默截断', async () => {
+    const root = await folder();
+    await Promise.all(
+      Array.from({ length: 501 }, (_, i) => writeFile(path.join(root, `file-${i}.md`), 'text')),
+    );
+    await expect(scanRepository(root, { maxFiles: 0 })).rejects.toThrow('契约上限 500');
+  });
+  it('取消正文预算仍拒绝 JSON 转义膨胀后不可读的材料', async () => {
+    const root = await folder();
+    await Promise.all(
+      Array.from({ length: 60 }, (_, i) =>
+        writeFile(path.join(root, `file-${i}.md`), '\n'.repeat(79000)),
+      ),
+    );
+    await expect(scanRepository(root, { maxBytes: 0 })).rejects.toThrow('JSON 超过 8 MiB');
   });
   it('原子写入会得到完整文件', async () => {
     const root = await folder();
