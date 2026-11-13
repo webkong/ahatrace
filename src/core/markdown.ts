@@ -78,6 +78,14 @@ export function renderMarkdown(
     project.tour.forEach((step, index) =>
       lines.push(
         `${index + 1}. **${text(step.title)}**：${text(step.description)}${step.languageLesson ? `\n\n   关联知识：${text(step.languageLesson)}` : ''}${step.sourceRefs?.length ? `\n\n   依据：${cite(step.sourceRefs)}` : ''}`,
+        ...(step.learning
+          ? [
+              `视角：${step.learning.view}；受众：${step.learning.audience}。问题：${text(step.learning.question)}`,
+              `看图：${step.learning.diagramIds.map((id) => text(project.diagrams.find((d) => d.id === id)!.title)).join('、')}；前置：${text(step.learning.prerequisites.join('、') || '无')}`,
+              `例子：${text(step.learning.example)}`,
+              `完成判断：${text(step.learning.checkpoint)}`,
+            ]
+          : []),
       ),
     );
   }
@@ -111,6 +119,19 @@ export function renderMarkdown(
       lines.push(
         `可重复实验：${concept.experiment}。通过 simulate 命令改变参数；结果受模型假设约束。`,
       );
+    if (concept.mechanism) {
+      const m = concept.mechanism;
+      lines.push('### 项目机制与反例', text(m.problem));
+      for (const claim of m.claims)
+        lines.push(
+          `- ${text(claim.id)}（${claim.basis}）：${text(claim.statement)}。依据：${cite(claim.sourceRefs)}。边界：${text(claim.limitation)}`,
+        );
+      lines.push(
+        `改变条件：${text(m.counterexample.condition)}。预测：${text(m.counterexample.prediction)}。原因：${text(m.counterexample.reason)}`,
+        `验证方法：${m.validation.method}。结果：${text(m.validation.result)}。限制：${text(m.validation.limitation)}`,
+        `迁移任务：${text(m.transferQuestionIds.join('、'))}。此处提供题目，不代表已有真实学习评估。`,
+      );
+    }
     for (const question of concept.questions) {
       lines.push(
         `### 迁移题：${text(question.prompt)}`,
@@ -118,6 +139,12 @@ export function renderMarkdown(
         `参考答案：${question.answer + 1}。${text(question.explanation)}`,
       );
     }
+    for (const task of concept.tasks ?? [])
+      lines.push(
+        `### 实际${task.kind === 'transfer' ? '迁移' : '理解'}任务：${text(task.prompt)}`,
+        ...task.rubric.map((r) => `- ${text(r.criterion)}`),
+        `复核参考：${text(task.expectedOutcome)}。作答需提供产物和人工/Agent 评分理由；不自动执行提交代码。`,
+      );
     lines.push(`依据来源 ID：${text(concept.sourceIds.join(', ') || '未提供，需要核实')}`);
     if (concept.sourceRefs?.length) lines.push(`精确依据：${cite(concept.sourceRefs)}。`);
   }

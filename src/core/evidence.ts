@@ -56,11 +56,20 @@ export function evidenceTargets(project: Project): EvidenceTarget[] {
     ...project.edges.map((e) =>
       target('edge', e.id, e.label || `${e.source} → ${e.target}`, e.sourceIds, e.sourceRefs),
     ),
-    ...project.concepts.map((c) => target('concept', c.id, c.title, c.sourceIds, c.sourceRefs)),
+    ...project.concepts.map((c) =>
+      target('concept', c.id, c.title, c.sourceIds, conceptSourceRefs(c)),
+    ),
     ...project.tour.map((t) => target('tour', t.id, t.title, [], t.sourceRefs)),
     ...project.diagrams.map((d) =>
       target('diagram', d.id, d.title, d.sourceIds, diagramSourceRefs(d)),
     ),
+  ];
+}
+
+export function conceptSourceRefs(concept: Project['concepts'][number]): SourceRef[] {
+  return [
+    ...(concept.sourceRefs ?? []),
+    ...(concept.mechanism?.claims.flatMap((c) => c.sourceRefs) ?? []),
   ];
 }
 

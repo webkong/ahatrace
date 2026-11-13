@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { scanRepository } from './scanner';
 import { parseProjectJSON } from '../core/project';
@@ -9,6 +10,14 @@ import { projectContext } from '../core/context';
 import { searchProject } from '../core/search';
 import { sourceImpact } from '../core/source-impact';
 import { applyLesson } from '../core/lesson';
+import { applyTour } from '../core/tour';
+import {
+  createAssessment,
+  scoreAssessment,
+  evaluateAssessments,
+  type AssessmentPhase,
+} from '../core/assessment';
+import { verifyAssessmentArtifacts } from './assessment';
 import { applyDiagrams } from '../core/diagrams';
 import { writeGuide, checkGuide } from './guide';
 import { verifySources } from './evidence';
@@ -28,12 +37,16 @@ const help = `AhaTrace（知因）— Skill 主入口，HTML 按需导出
       --max-files <整数>           候选文件预算，默认 150；0 取消该预算
       --max-bytes <整数>           正文字节预算，默认 6291456；0 取消该预算
                                   仍受 500 来源 / 2000 节点 / 8000 关系 / 8 MiB JSON 契约约束
+      --cache <目录>              内容与解析器版本缓存；重扫当前快照，不更新旧讲解
+      --engine graphify --graphify-root <目录> --python <解释器>
+                                  显式本地 AST；Python/Rust/C#/Go/Java，跨语言 FFI 不猜测
   import <图谱.json> -o project.json 转换 UA / Graphify 图谱
   validate <project.json>           校验材料及引用关系
   search <project.json> --query "符号或路径"
                                   词面排序、匹配理由、来源与同名候选
       --limit <1–50>              结果上限，默认 12；不自动选择符号
       --include-source            同时检索已存正文并返回真实行列命中片段
+      --vocabulary <词表.json>     显式中文→已有图词汇映射，公开展开，不自动消歧
   context <project.json>            输出 Agent 可读 JSON 上下文
       --query "cache"              按名称、职责和层搜索，空白或无匹配失败
       --nodes <id,id>              指定节点；与 query、from/to 互斥
@@ -46,11 +59,14 @@ const help = `AhaTrace（知因）— Skill 主入口，HTML 按需导出
       --replace                   明确更新已有同 ID 知识点
   diagram <project.json> --draft diagrams.json -o visual.json
       --replace                   明确更新已有同 ID 图解
+  tour <project.json> --draft tour.json -o narrated.json
+                                  合并有来源、问题、图解、前置、例子和判断题的语义导览
   guide <project.json> -o <新目录>   输出 guide.md、已渲染 SVG 与 project.json
                                   关联内置模型时附 experiments.json 与单变量对照
       --concept <id> | --nodes <id,id> 只交付指定知识点/节点，附带指纹覆盖的 scope.json
       --mode focused              局部范围默认 focused；整项目默认 project，要求三类图
       --include-source            将源码正文附带在图解包（默认不含）
+      --audience newcomer|experienced 交付对应受众的阅读路径（finalize 同样支持）
       --png                       附 PNG 并用于文档配图（需要本机已有 Playwright Chromium）
   finalize <project.json> -o <新目录> --repo-root <源码根目录>
                                   统一来源/实际字形/图文验收并附 verification.json
@@ -72,6 +88,12 @@ const help = `AhaTrace（知因）— Skill 主入口，HTML 按需导出
   markdown <project.json> [-o notes.md]  兼容的文字快照；完整图解交付使用 guide
   simulate <singleflight|retry|ttl> [--params '{"enabled":false}']
                                   输出参数、时间帧、指标与模型假设
+  assess <project.json> --phase pre|post|transfer [-o tasks.json]
+                                  输出无答案的理解/迁移任务及作答模板
+  score <project.json> --draft attempt.json --evidence-root <产物根目录>
+  evaluate <project.json> --draft attempts.json --evidence-root <产物根目录>
+                                  复算分数、配对耗时与迁移表现；实际任务须核验证据指纹
+                                  真人、Agent 和测试夹具分别记录；不虚构学习收益
   export <project.json> -o page.html 按需导出交互 HTML（先 npm run build）
       --concept <id>               仅该概念与必要前置（也适用 markdown）
       --nodes <id,id>              选定节点子图（也适用 markdown）
@@ -129,6 +151,13 @@ async function main() {
       source: { type: 'string', multiple: true },
       audience: { type: 'string' },
       'archify-root': { type: 'string' },
+      engine: { type: 'string' },
+      'graphify-root': { type: 'string' },
+      python: { type: 'string' },
+      cache: { type: 'string' },
+      vocabulary: { type: 'string' },
+      phase: { type: 'string' },
+      'evidence-root': { type: 'string' },
     },
   });
   const [command, input] = positionals;
@@ -137,14 +166,27 @@ async function main() {
     return;
   }
   const allowed: Record<string, string[]> = {
-    scan: ['output', 'max-files', 'max-bytes', 'source'],
+    scan: [
+      'output',
+      'max-files',
+      'max-bytes',
+      'source',
+      'engine',
+      'graphify-root',
+      'python',
+      'cache',
+    ],
     import: ['output'],
     validate: [],
     context: ['output', 'query', 'nodes', 'from', 'to', 'limit', 'include-source'],
-    search: ['output', 'query', 'limit', 'include-source'],
+    search: ['output', 'query', 'limit', 'include-source', 'vocabulary'],
     lesson: ['output', 'draft', 'replace'],
+    tour: ['output', 'draft', 'replace'],
+    assess: ['output', 'phase'],
+    score: ['output', 'draft', 'evidence-root'],
+    evaluate: ['output', 'draft', 'evidence-root'],
     diagram: ['output', 'draft', 'replace'],
-    guide: ['output', 'mode', 'include-source', 'png', 'concept', 'nodes'],
+    guide: ['output', 'mode', 'include-source', 'png', 'concept', 'nodes', 'audience', 'repo-root'],
     finalize: [
       'output',
       'mode',
@@ -154,6 +196,7 @@ async function main() {
       'archify-root',
       'concept',
       'nodes',
+      'audience',
     ],
     check: [],
     'verify-sources': ['output', 'repo-root'],
@@ -170,9 +213,17 @@ async function main() {
   if (!input || positionals.length !== 2)
     throw new Error('请提供一个输入路径或实验名；使用 --help 查看示例');
   if (
-    ['scan', 'import', 'lesson', 'diagram', 'guide', 'finalize', 'export', 'explain'].includes(
-      command,
-    ) &&
+    [
+      'scan',
+      'import',
+      'lesson',
+      'tour',
+      'diagram',
+      'guide',
+      'finalize',
+      'export',
+      'explain',
+    ].includes(command) &&
     !values.output
   )
     throw new Error('请用 -o 指定输出文件');
@@ -186,6 +237,9 @@ async function main() {
     return;
   }
   if (command === 'scan') {
+    if (values.engine !== undefined && !['builtin', 'graphify'].includes(values.engine))
+      throw new Error('--engine 仅支持 builtin / graphify');
+    if (values.cache !== undefined && !values.cache.trim()) throw new Error('--cache 不能为空');
     const budget = (name: 'max-files' | 'max-bytes') => {
       const value = values[name];
       if (value === undefined) return undefined;
@@ -197,6 +251,10 @@ async function main() {
       maxFiles: budget('max-files'),
       maxBytes: budget('max-bytes'),
       sources: values.source,
+      engine: values.engine as 'builtin' | 'graphify' | undefined,
+      graphifyRoot: values['graphify-root'],
+      python: values.python,
+      cacheDir: values.cache,
     });
     await emit(project);
     console.log(
@@ -209,6 +267,29 @@ async function main() {
     return;
   }
   const project = importProject(parseProjectJSON(await readFile(input, 'utf8')));
+  if (['assess', 'score', 'evaluate'].includes(command)) {
+    const fingerprint = createHash('sha256').update(JSON.stringify(project)).digest('hex');
+    if (command === 'assess')
+      await emit(
+        createAssessment(project, fingerprint, (values.phase ?? 'pre') as AssessmentPhase),
+      );
+    else {
+      if (!values.draft) throw new Error('请用 --draft 提供真实作答记录（evaluate 使用记录数组）');
+      const draft = parseProjectJSON(await readFile(values.draft, 'utf8'));
+      const result =
+        command === 'score'
+          ? scoreAssessment(project, fingerprint, draft)
+          : evaluateAssessments(project, fingerprint, draft);
+      const records = command === 'score' ? [draft] : (draft as unknown[]);
+      const artifactChecks = [];
+      for (const record of records)
+        artifactChecks.push(
+          ...(await verifyAssessmentArtifacts(project, record, values['evidence-root'])),
+        );
+      await emit({ ...result, artifactChecks });
+    }
+    return;
+  }
   if (command === 'impact') {
     if (!values['repo-root']) throw new Error('请用 --repo-root 指定原始扫描/导入来源根目录');
     await emit(
@@ -225,11 +306,20 @@ async function main() {
     return;
   }
   if (command === 'search') {
+    if (values.vocabulary !== undefined && !values.vocabulary.trim())
+      throw new Error('--vocabulary 路径不能为空');
     await emit(
       searchProject(project, {
         query: values.query ?? '',
         limit: values.limit === undefined ? undefined : Number(values.limit),
         includeSource: values['include-source'],
+        vocabulary:
+          values.vocabulary !== undefined
+            ? (parseProjectJSON(await readFile(values.vocabulary, 'utf8')) as Record<
+                string,
+                string[]
+              >)
+            : undefined,
       }),
     );
     return;
@@ -282,6 +372,13 @@ async function main() {
     );
     return;
   }
+  if (command === 'tour') {
+    if (!values.draft) throw new Error('请用 --draft 提供 Agent 编写的语义导览');
+    await emit(
+      applyTour(project, parseProjectJSON(await readFile(values.draft, 'utf8')), values.replace),
+    );
+    return;
+  }
   if (command === 'diagram') {
     if (!values.draft) throw new Error('请用 --draft 提供当前 Agent 编写的图解 JSON');
     await emit(
@@ -304,6 +401,7 @@ async function main() {
       repoRoot: values['repo-root'],
       renderCheck: command === 'finalize',
       archifyRoot: values['archify-root'],
+      audience: values.audience as 'newcomer' | 'experienced' | undefined,
     });
     console.log(
       `已生成图文指南 → ${result.guide}（${result.diagrams} 张 SVG${values.png ? ' + PNG' : ''}；HTML 按需导出）`,

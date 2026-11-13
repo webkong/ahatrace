@@ -17,6 +17,15 @@ npm ci
 npm run skill:install
 ```
 
+已有轻量发行包时，可直接安装，核心流程不需要源码、tsx、Vite 或完整开发依赖：
+
+```bash
+npm install --prefix ~/.local/share/ahatrace /路径/ahatrace-1.0.0.tgz
+node ~/.local/share/ahatrace/node_modules/ahatrace/bin/ahatrace.mjs install-skill
+```
+
+发行包自带编译 CLI、完整 Skill 和离线 HTML 模板。维护者用 `npm run release:pack` 制作本地安装包；本项目尚未据此宣称已发布到 npm 或 GitHub。实际字形/PNG 验收是可选浏览器组件，安装方法见[使用指南](docs/USAGE.md)。
+
 在待分析项目中开启新的 Agent 会话，输入：
 
 ```text
@@ -50,6 +59,8 @@ npm run skill:install -- --uninstall
 
 导出为可以断网阅读、改参数和答题的 HTML。
 ```
+
+扫描支持版本化增量缓存；中文问题可通过显式词表映射到实际符号。语义导览按结构、业务和机制分层，为入门/深入读者选择不同问题、例子与检查点。机制关联来源断言、反例、实验与迁移任务；评估支持实际产物、评分理由、文件指纹和配对耗时，不虚构真人学习收益。
 
 Skill 以统一的范围、证据、主链路、反例与交付复核协议约束分析覆盖，帮助不同 Agent 形成接近的产物标准；跨 Agent 效果尚需实际对比。
 
@@ -95,7 +106,7 @@ npm run cli -- export .local/project.json -o .local/project.html
 
 ## 能力边界与数据
 
-扫描只读取本地文本，不执行目标代码。JS/TS 仅提供有限 AST 分析，其他支持语言先建立文件节点。可重复使用 `--source`，在统一根目录内选择相对文件、目录或 `file.ts:20-60` 行段；片段保留真实行号与 hash，只建立文件节点。默认预算为 150 个候选文件和 6 MiB 来源正文，可通过 `--max-files`、`--max-bytes` 调整，0 取消对应预算；仍受单份材料 500 来源、2000 节点、8000 关系及 8 MiB JSON 契约上限约束。大仓库按模块分析和分别交付。静态关系、教学模拟和真实生产行为分别对待。
+扫描只读取本地文本，不执行目标代码。默认 JS/TS 提供有限 AST 分析；显式选择本地 Graphify 可增加 Python/Rust/C#/Go/Java AST 解析，其余语言保留文件级节点。可重复使用 `--source`，在统一根目录内选择相对文件、目录或 `file.ts:20-60` 行段；片段保留真实行号与 hash，只建立文件节点。默认预算为 150 个候选文件和 6 MiB 来源正文，可通过 `--max-files`、`--max-bytes` 调整，0 取消对应预算；仍受单份材料 500 来源、2000 节点、8000 关系及 8 MiB JSON 契约上限约束。大仓库按模块分析和分别交付。静态关系、教学模拟和真实生产行为分别对待。
 
 `search --query` 支持名称/路径排序、匹配理由与同名候选，显式 `--include-source` 才检索快照正文并返回真实行列窗口；核对后将明确 nodeId 交给 context/plan。分数是词面相关性，不是正确率。
 

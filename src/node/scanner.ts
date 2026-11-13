@@ -4,6 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { parseProjectJSON, validateProject, type Project } from '../core/project';
 import { buildReadingPlan } from '../core/reading-plan';
 import { analyzeJsTs } from './js-ts-analysis';
+import { analyzeCachedJsTs } from './analysis-cache';
+import { analyzeGraphify } from './graphify';
 import { readScanSources, scanSplitHint, type ScanOptions } from './scan-sources';
 
 export type { ScanOptions } from './scan-sources';
@@ -12,6 +14,12 @@ export async function scanRepository(
   options: ScanOptions = {},
 ): Promise<Project> {
   const root = path.resolve(directory);
+  if (options.engine && !['builtin', 'graphify'].includes(options.engine))
+    throw new Error('engine 仅支持 builtin / graphify');
+  if (options.engine === 'graphify' && !options.graphifyRoot)
+    throw new Error('Graphify 需要显式 graphifyRoot');
+  if (options.engine !== 'graphify' && (options.graphifyRoot || options.python))
+    throw new Error('graphifyRoot/python 仅用于显式 Graphify 引擎');
   const { sources, warnings, coverage } = await readScanSources(root, options);
   const nodes: Project['nodes'] = [];
   for (const s of sources) {
@@ -38,7 +46,28 @@ export async function scanRepository(
         { sourceId: s.id, line: s.startLine, endLine: s.endLine },
       ];
   }
-  const analysis = analyzeJsTs(sources);
+  const analysis = options.cacheDir
+    ? await analyzeCachedJsTs(sources, options.cacheDir)
+    : analyzeJsTs(sources);
+  if (options.engine === 'graphify') {
+    analysis.warnings = analysis.warnings.filter(
+      (s) =>
+        !sources.some(
+          (source) =>
+            /^(py|rs|cs|go|java)$/.test(source.language) &&
+            s.startsWith(`${source.path} 仅建立文件节点`),
+        ),
+    );
+    const external = await analyzeGraphify(sources, {
+      root: options.graphifyRoot!,
+      python: options.python,
+      cache: options.cacheDir,
+      identity: root,
+    });
+    analysis.nodes.push(...external.nodes);
+    analysis.edges.push(...external.edges);
+    analysis.warnings.push(...external.warnings);
+  }
   nodes.push(...analysis.nodes);
   const edges = analysis.edges;
   warnings.push(...analysis.warnings);

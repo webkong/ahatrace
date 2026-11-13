@@ -71,6 +71,117 @@ await writeFile(
   'examples/cache-project.ahatrace.json',
   JSON.stringify(validateProject(p), null, 2) + '\n',
 );
+// Concrete task narration and evidence binding, kept in the reproducible example producer.
+const cacheSource = p.sources.find((s) => s.path === 'cache.ts')!;
+const sf = p.concepts.find((c) => c.id === 'singleflight')!;
+p.concepts.forEach((c) => c.questions.forEach((q) => (q.kind = 'transfer')));
+sf.questions.push({
+  id: 'sf-understand',
+  kind: 'recall',
+  prompt: '同一进程同一 Key 的首个读取仍在进行，第二次读取通过什么复用工作？',
+  options: ['等待 inFlight 中的 Promise', '只依靠尚未写入的缓存值', '自动加一把分布式锁'],
+  answer: 0,
+  explanation: 'cache.ts:9–10 先取 running 并直接返回；没有跨进程协调。',
+});
+sf.tasks = [
+  {
+    id: 'sf-trace-task',
+    kind: 'understanding',
+    prompt:
+      '阅读 cache.ts，提交带真实行号的三个分支说明，并解释首次读取失败后下一次请求为何还能重试。',
+    expectedOutcome:
+      '区分已有值、已有 Promise、发起读取，并指出 finally 清理；不得宣称取消底层 I/O。',
+    rubric: [
+      { id: 'branches', criterion: '三个分支均有真实源码位置且条件正确。' },
+      { id: 'cleanup', criterion: '说明失败时 finally 的清理及未保证底层取消。' },
+    ],
+  },
+  {
+    id: 'sf-transfer-task',
+    kind: 'transfer',
+    prompt:
+      '为四个独立 worker 写出一个可复核的并发时间线，判断当前代码的回源次数边界，说明增加共享锁还须处理什么。',
+    expectedOutcome:
+      '每个进程内合并，最多每进程一次在途回源；共享锁需考虑超时、持有者故障和释放安全，不能仅用 Map 声称全局唯一。',
+    rubric: [
+      { id: 'process-boundary', criterion: '时间线区分各进程的 Map 与同 Key 请求。' },
+      { id: 'failure-boundary', criterion: '说明共享协调的故障条件和当前代码未实现的部分。' },
+    ],
+  },
+];
+sf.mechanism = {
+  problem: '缓存值尚未返回时，避免同进程同 Key 重复回源。',
+  claims: [
+    {
+      id: 'sf-sharing',
+      statement: '已有 running 时返回同一个 Promise；首个请求把 pending 放进 inFlight。',
+      basis: 'source',
+      sourceRefs: [{ sourceId: cacheSource.id, line: 9, endLine: 18 }],
+      limitation: '仅进程内，同步发起读取且在途 Map 未被外部改动。',
+    },
+    {
+      id: 'sf-cleanup',
+      statement: '无论成功或失败都通过 finally 删除 inFlight 条目。',
+      basis: 'source',
+      sourceRefs: [{ sourceId: cacheSource.id, line: 16 }],
+      limitation: '不证明底层数据库请求已取消，也不保证全局唯一。',
+    },
+  ],
+  counterexample: {
+    condition: '把同一个 Key 的请求分配到四个独立进程。',
+    prediction: '每个进程可能各自回源一次。',
+    reason: '模块级 Map 不能跨进程共享。',
+  },
+  transferQuestionIds: ['sf-transfer'],
+  validation: {
+    method: 'teaching-model',
+    result: '固定参数下对照请求合并前后回源数，结果随 guide/finalize 复算。',
+    limitation: '模型仅示范同进程同 Key 合并；并未运行真实数据库或验证生产性能。',
+  },
+};
+for (const s of p.tour) {
+  const source = p.sources.find((source) => s.nodeIds.some((id) => id === `file:${source.path}`))!;
+  if (!['start', 'api', 'cache'].includes(s.id)) continue;
+  s.sourceRefs = [
+    { sourceId: source.id, line: 1, endLine: source.content.trimEnd().split('\n').length },
+  ];
+  s.learning = {
+    view: s.id === 'start' ? 'structure' : s.id === 'api' ? 'business' : 'mechanism',
+    audience: 'newcomer',
+    question: s.title,
+    diagramIds: [s.id === 'start' || s.id === 'api' ? 'cache-architecture' : 'cache-read-flow'],
+    prerequisites: [],
+    example:
+      s.id === 'cache'
+        ? '两个相隔 1ms 的同 Key 请求等待同一份读取结果。'
+        : '请求商品详情：从 handleRequest 的 key 走到缓存再到读取。',
+    checkpoint:
+      s.id === 'cache'
+        ? '指出命中值、等待在途任务、发起回源三个分支的条件。'
+        : '在源码中标出 key 的输入、传递和结果返回位置。',
+  };
+}
+p.tour.push({
+  id: 'expert-cache',
+  title: '共享 Promise 的失效与进程边界',
+  description: '检查异常清理能否允许下一次读取，并分析多实例时为什么还会重复回源。',
+  nodeIds: ['file:cache.ts'],
+  conceptId: 'singleflight',
+  sourceRefs: [{ sourceId: cacheSource.id, line: 9, endLine: 18 }],
+  learning: {
+    view: 'mechanism',
+    audience: 'experienced',
+    question: 'finally 何时释放在途状态？跨进程还能合并吗？',
+    diagramIds: ['shared-promise-sequence'],
+    prerequisites: [],
+    example: '首次数据库读取拒绝后重试；再把同 Key 分散到四个 worker。',
+    checkpoint: '分别解释失败后的清理和多进程 Map 隔离，不把重试或 singleflight 说成全局幂等。',
+  },
+});
+await writeFile(
+  'examples/learning-project.ahatrace.json',
+  JSON.stringify(validateProject(p), null, 2) + '\n',
+);
 console.log(
   `已生成样例：${p.nodes.length} 节点 / ${p.edges.length} 关系 / ${p.concepts.length} 实验`,
 );

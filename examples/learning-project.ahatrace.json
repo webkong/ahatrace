@@ -1,0 +1,1613 @@
+{
+  "schemaVersion": 1,
+  "id": "b4caec8aba8cae3e",
+  "title": "一条请求的缓存之旅",
+  "description": "从 API 到缓存、从在途任务到数据库，用真实代码和三个交互实验，理解并发、重试与过期。",
+  "revision": "6e0fdfb38894cb824ffc94a6b596f0f3a684b2b4",
+  "createdAt": "2026-11-13T04:00:42.576Z",
+  "sourceKind": "sample",
+  "sources": [
+    {
+      "id": "s:0",
+      "path": "api.ts",
+      "language": "ts",
+      "content": "import { loadSingleflight } from './cache';\nimport { withRetry } from './retry';\n\nexport async function getProduct(id: string): Promise<string> {\n  // 此处重试的是读取操作；不能把同一策略无条件套在付款等写入操作上。\n  return withRetry(() => loadSingleflight(id));\n}\n",
+      "hash": "6434109a568a71ef30326a539e351dabe9590b8d641a097496d89e3e2c427c29",
+      "startLine": 1,
+      "hashScope": "file"
+    },
+    {
+      "id": "s:1",
+      "path": "cache.ts",
+      "language": "ts",
+      "content": "import { readProduct } from './database';\nimport { jitterTTL } from './ttl';\nconst values = new Map<string, { value: string; expires: number }>();\nconst inFlight = new Map<string, Promise<string>>();\n\nexport async function loadSingleflight(key: string): Promise<string> {\n  const cached = values.get(key);\n  if (cached && cached.expires > Date.now()) return cached.value;\n  const running = inFlight.get(key);\n  if (running) return running;\n  const pending = readProduct(key)\n    .then((value) => {\n      values.set(key, { value, expires: Date.now() + jitterTTL(60000, 30000) });\n      return value;\n    })\n    .finally(() => inFlight.delete(key));\n  inFlight.set(key, pending);\n  return pending;\n}\n",
+      "hash": "909436f6a24f3f50eff7b7c553fd5328f03b6120bf10237c0cc4b509f44d087a",
+      "startLine": 1,
+      "hashScope": "file"
+    },
+    {
+      "id": "s:2",
+      "path": "database.ts",
+      "language": "ts",
+      "content": "export async function readProduct(id: string): Promise<string> {\n  // 模拟数据库读延迟；演示服务没有真实外部数据库。\n  await new Promise((resolve) => setTimeout(resolve, 120));\n  return `product:${id}`;\n}\n",
+      "hash": "544b880e3c2124159211caa7492b0c1eb4a4e578099298cff253d19969211c62",
+      "startLine": 1,
+      "hashScope": "file"
+    },
+    {
+      "id": "s:3",
+      "path": "main.ts",
+      "language": "ts",
+      "content": "import { getProduct } from './api';\n\nexport async function handleRequest(id: string): Promise<string> {\n  return getProduct(id);\n}\n",
+      "hash": "dd557e9ba4460222e8b0d938ed9c2edd79e01b7fc702f1730e13e800f56b256a",
+      "startLine": 1,
+      "hashScope": "file"
+    },
+    {
+      "id": "s:4",
+      "path": "retry.ts",
+      "language": "ts",
+      "content": "export async function withRetry<T>(operation: () => Promise<T>, attempts = 3): Promise<T> {\n  for (let i = 0; i < attempts; i++) {\n    try {\n      return await operation();\n    } catch (error) {\n      if (i === attempts - 1) throw error;\n      await new Promise((resolve) => setTimeout(resolve, 100 * 2 ** i));\n    }\n  }\n  throw new Error('attempts 必须大于 0');\n}\n",
+      "hash": "2a8b9316ca6db080acfd32b1bfb2cd45624d5f85d595802e114d84356c95ccbf",
+      "startLine": 1,
+      "hashScope": "file"
+    },
+    {
+      "id": "s:5",
+      "path": "ttl.ts",
+      "language": "ts",
+      "content": "export function jitterTTL(base: number, spread: number): number {\n  // 随机 TTL 分散多个 Key 的到期时间，不合并同一个 Key 的请求。\n  return base + Math.floor(Math.random() * (spread + 1));\n}\n",
+      "hash": "1d5e378cc4262ab13f60734ce86dd59c7f6082c83673fb5d720be7443eeba39a",
+      "startLine": 1,
+      "hashScope": "file"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "file:api.ts",
+      "label": "api.ts",
+      "kind": "file",
+      "layer": "项目入口",
+      "summary": "源文件 api.ts。展开查看实际代码与静态依赖。",
+      "sourceIds": [
+        "s:0"
+      ],
+      "conceptIds": []
+    },
+    {
+      "id": "file:cache.ts",
+      "label": "cache.ts",
+      "kind": "file",
+      "layer": "项目入口",
+      "summary": "源文件 cache.ts。展开查看实际代码与静态依赖。",
+      "sourceIds": [
+        "s:1"
+      ],
+      "conceptIds": [
+        "singleflight"
+      ]
+    },
+    {
+      "id": "file:database.ts",
+      "label": "database.ts",
+      "kind": "file",
+      "layer": "项目入口",
+      "summary": "源文件 database.ts。展开查看实际代码与静态依赖。",
+      "sourceIds": [
+        "s:2"
+      ],
+      "conceptIds": []
+    },
+    {
+      "id": "file:main.ts",
+      "label": "main.ts",
+      "kind": "file",
+      "layer": "项目入口",
+      "summary": "源文件 main.ts。展开查看实际代码与静态依赖。",
+      "sourceIds": [
+        "s:3"
+      ],
+      "conceptIds": []
+    },
+    {
+      "id": "file:retry.ts",
+      "label": "retry.ts",
+      "kind": "file",
+      "layer": "项目入口",
+      "summary": "源文件 retry.ts。展开查看实际代码与静态依赖。",
+      "sourceIds": [
+        "s:4"
+      ],
+      "conceptIds": [
+        "retry"
+      ]
+    },
+    {
+      "id": "file:ttl.ts",
+      "label": "ttl.ts",
+      "kind": "file",
+      "layer": "项目入口",
+      "summary": "源文件 ttl.ts。展开查看实际代码与静态依赖。",
+      "sourceIds": [
+        "s:5"
+      ],
+      "conceptIds": [
+        "ttl"
+      ]
+    },
+    {
+      "id": "symbol:api.ts:getProduct",
+      "label": "getProduct",
+      "kind": "function",
+      "layer": "符号",
+      "summary": "静态声明 · api.ts:4",
+      "sourceIds": [
+        "s:0"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:0",
+          "line": 4,
+          "endLine": 7
+        }
+      ],
+      "conceptIds": []
+    },
+    {
+      "id": "symbol:cache.ts:loadSingleflight",
+      "label": "loadSingleflight",
+      "kind": "function",
+      "layer": "符号",
+      "summary": "静态声明 · cache.ts:6",
+      "sourceIds": [
+        "s:1"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 6,
+          "endLine": 19
+        }
+      ],
+      "conceptIds": [
+        "singleflight"
+      ]
+    },
+    {
+      "id": "symbol:database.ts:readProduct",
+      "label": "readProduct",
+      "kind": "function",
+      "layer": "符号",
+      "summary": "静态声明 · database.ts:1",
+      "sourceIds": [
+        "s:2"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:2",
+          "line": 1,
+          "endLine": 5
+        }
+      ],
+      "conceptIds": []
+    },
+    {
+      "id": "symbol:main.ts:handleRequest",
+      "label": "handleRequest",
+      "kind": "function",
+      "layer": "符号",
+      "summary": "静态声明 · main.ts:3",
+      "sourceIds": [
+        "s:3"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:3",
+          "line": 3,
+          "endLine": 5
+        }
+      ],
+      "conceptIds": []
+    },
+    {
+      "id": "symbol:retry.ts:withRetry",
+      "label": "withRetry",
+      "kind": "function",
+      "layer": "符号",
+      "summary": "静态声明 · retry.ts:1",
+      "sourceIds": [
+        "s:4"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:4",
+          "line": 1,
+          "endLine": 11
+        }
+      ],
+      "conceptIds": [
+        "retry"
+      ]
+    },
+    {
+      "id": "symbol:ttl.ts:jitterTTL",
+      "label": "jitterTTL",
+      "kind": "function",
+      "layer": "符号",
+      "summary": "静态声明 · ttl.ts:1",
+      "sourceIds": [
+        "s:5"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:5",
+          "line": 1,
+          "endLine": 4
+        }
+      ],
+      "conceptIds": [
+        "ttl"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e:0",
+      "source": "file:api.ts",
+      "target": "file:cache.ts",
+      "kind": "imports",
+      "evidence": "extracted",
+      "sourceIds": [
+        "s:0"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:0",
+          "line": 1,
+          "endLine": 1
+        }
+      ],
+      "explanation": "从声明或显式模块引用提取的静态关系，未经运行验证。"
+    },
+    {
+      "id": "e:1",
+      "source": "file:api.ts",
+      "target": "file:retry.ts",
+      "kind": "imports",
+      "evidence": "extracted",
+      "sourceIds": [
+        "s:0"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:0",
+          "line": 2,
+          "endLine": 2
+        }
+      ],
+      "explanation": "从声明或显式模块引用提取的静态关系，未经运行验证。"
+    },
+    {
+      "id": "e:2",
+      "source": "file:api.ts",
+      "target": "symbol:api.ts:getProduct",
+      "kind": "contains",
+      "evidence": "extracted",
+      "sourceIds": [
+        "s:0"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:0",
+          "line": 4,
+          "endLine": 7
+        }
+      ],
+      "explanation": "从声明或显式模块引用提取的静态关系，未经运行验证。"
+    },
+    {
+      "id": "e:3",
+      "source": "file:cache.ts",
+      "target": "file:database.ts",
+      "kind": "imports",
+      "evidence": "extracted",
+      "sourceIds": [
+        "s:1"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 1,
+          "endLine": 1
+        }
+      ],
+      "explanation": "从声明或显式模块引用提取的静态关系，未经运行验证。"
+    },
+    {
+      "id": "e:4",
+      "source": "file:cache.ts",
+      "target": "file:ttl.ts",
+      "kind": "imports",
+      "evidence": "extracted",
+      "sourceIds": [
+        "s:1"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 2,
+          "endLine": 2
+        }
+      ],
+      "explanation": "从声明或显式模块引用提取的静态关系，未经运行验证。"
+    },
+    {
+      "id": "e:5",
+      "source": "file:cache.ts",
+      "target": "symbol:cache.ts:loadSingleflight",
+      "kind": "contains",
+      "evidence": "extracted",
+      "sourceIds": [
+        "s:1"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 6,
+          "endLine": 19
+        }
+      ],
+      "explanation": "从声明或显式模块引用提取的静态关系，未经运行验证。"
+    },
+    {
+      "id": "e:6",
+      "source": "file:database.ts",
+      "target": "symbol:database.ts:readProduct",
+      "kind": "contains",
+      "evidence": "extracted",
+      "sourceIds": [
+        "s:2"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:2",
+          "line": 1,
+          "endLine": 5
+        }
+      ],
+      "explanation": "从声明或显式模块引用提取的静态关系，未经运行验证。"
+    },
+    {
+      "id": "e:7",
+      "source": "file:main.ts",
+      "target": "file:api.ts",
+      "kind": "imports",
+      "evidence": "extracted",
+      "sourceIds": [
+        "s:3"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:3",
+          "line": 1,
+          "endLine": 1
+        }
+      ],
+      "explanation": "从声明或显式模块引用提取的静态关系，未经运行验证。"
+    },
+    {
+      "id": "e:8",
+      "source": "file:main.ts",
+      "target": "symbol:main.ts:handleRequest",
+      "kind": "contains",
+      "evidence": "extracted",
+      "sourceIds": [
+        "s:3"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:3",
+          "line": 3,
+          "endLine": 5
+        }
+      ],
+      "explanation": "从声明或显式模块引用提取的静态关系，未经运行验证。"
+    },
+    {
+      "id": "e:9",
+      "source": "file:retry.ts",
+      "target": "symbol:retry.ts:withRetry",
+      "kind": "contains",
+      "evidence": "extracted",
+      "sourceIds": [
+        "s:4"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:4",
+          "line": 1,
+          "endLine": 11
+        }
+      ],
+      "explanation": "从声明或显式模块引用提取的静态关系，未经运行验证。"
+    },
+    {
+      "id": "e:10",
+      "source": "file:ttl.ts",
+      "target": "symbol:ttl.ts:jitterTTL",
+      "kind": "contains",
+      "evidence": "extracted",
+      "sourceIds": [
+        "s:5"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:5",
+          "line": 1,
+          "endLine": 4
+        }
+      ],
+      "explanation": "从声明或显式模块引用提取的静态关系，未经运行验证。"
+    },
+    {
+      "id": "e:11",
+      "source": "symbol:api.ts:getProduct",
+      "target": "symbol:retry.ts:withRetry",
+      "kind": "calls",
+      "evidence": "inferred",
+      "sourceIds": [
+        "s:0"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:0",
+          "line": 6,
+          "endLine": 6
+        }
+      ],
+      "explanation": "已选快照内按词法绑定解析的标识符调用候选；归属所在顶层实现，含嵌套回调，不证明立即执行或运行时分派。"
+    },
+    {
+      "id": "e:12",
+      "source": "symbol:api.ts:getProduct",
+      "target": "symbol:cache.ts:loadSingleflight",
+      "kind": "calls",
+      "evidence": "inferred",
+      "sourceIds": [
+        "s:0"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:0",
+          "line": 6,
+          "endLine": 6
+        }
+      ],
+      "explanation": "已选快照内按词法绑定解析的标识符调用候选；归属所在顶层实现，含嵌套回调，不证明立即执行或运行时分派。"
+    },
+    {
+      "id": "e:13",
+      "source": "symbol:cache.ts:loadSingleflight",
+      "target": "symbol:database.ts:readProduct",
+      "kind": "calls",
+      "evidence": "inferred",
+      "sourceIds": [
+        "s:1"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 11,
+          "endLine": 11
+        }
+      ],
+      "explanation": "已选快照内按词法绑定解析的标识符调用候选；归属所在顶层实现，含嵌套回调，不证明立即执行或运行时分派。"
+    },
+    {
+      "id": "e:14",
+      "source": "symbol:cache.ts:loadSingleflight",
+      "target": "symbol:ttl.ts:jitterTTL",
+      "kind": "calls",
+      "evidence": "inferred",
+      "sourceIds": [
+        "s:1"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 13,
+          "endLine": 13
+        }
+      ],
+      "explanation": "已选快照内按词法绑定解析的标识符调用候选；归属所在顶层实现，含嵌套回调，不证明立即执行或运行时分派。"
+    },
+    {
+      "id": "e:15",
+      "source": "symbol:main.ts:handleRequest",
+      "target": "symbol:api.ts:getProduct",
+      "kind": "calls",
+      "evidence": "inferred",
+      "sourceIds": [
+        "s:3"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:3",
+          "line": 4,
+          "endLine": 4
+        }
+      ],
+      "explanation": "已选快照内按词法绑定解析的标识符调用候选；归属所在顶层实现，含嵌套回调，不证明立即执行或运行时分派。"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "singleflight",
+      "title": "一次重建，服务所有等待者",
+      "summary": "同一个热点 Key 过期时，合并重复的回源请求，避免把并发直接传给数据库。",
+      "goal": "能解释并发缓存未命中为何放大回源，以及 single-flight 的作用和进程边界。",
+      "prerequisites": [],
+      "misconception": "“缓存存在就能保护数据库”并不总成立。热点 Key 过期的瞬间，每个请求都可能看到相同的未命中。",
+      "explanation": [
+        {
+          "title": "问题发生在结果回来之前",
+          "body": "第一个请求开始查数据库时，缓存里仍没有值。其余请求在这段时间到达，也会各自发起查询。问题是重复工作，不是普通的缓存命中率。"
+        },
+        {
+          "title": "共享的不是缓存，而是在途任务",
+          "body": "在请求开始前保存一个以 Key 索引的 Promise。后来的请求等待它。成功后写缓存；无论成功失败都清理在途记录，避免后续永远等待错误结果。"
+        },
+        {
+          "title": "它有清晰的边界",
+          "body": "进程内 Map 不能跨实例协调，也不能解决不存在 Key 的恶意查询。分布式互斥、空值缓存和过期时间抖动分别针对不同问题。"
+        }
+      ],
+      "experiment": "singleflight",
+      "sourceIds": [
+        "s:1"
+      ],
+      "questions": [
+        {
+          "id": "sf-transfer",
+          "prompt": "四个进程各有请求同时遇到同一个热点 Key 未命中。每个进程仅在自己的 inFlight Map 内合并请求，此时可能发生几次回源？",
+          "options": [
+            "一定只有 1 次",
+            "可能每个进程各 1 次，共 4 次",
+            "一定等于请求数"
+          ],
+          "answer": 1,
+          "explanation": "进程内的在途 Map 彼此隔离。单进程的合并不等于全局合并，需要另外设计跨实例协调。",
+          "kind": "transfer"
+        },
+        {
+          "id": "sf-understand",
+          "prompt": "同一进程同一 Key 的首个读取仍在进行，第二次读取通过什么复用工作？",
+          "options": [
+            "等待 inFlight 中的 Promise",
+            "只依靠尚未写入的缓存值",
+            "自动加一把分布式锁"
+          ],
+          "answer": 0,
+          "explanation": "cache.ts:9–10 先取 running 并直接返回；没有跨进程协调。",
+          "kind": "recall"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "sf-trace-task",
+          "kind": "understanding",
+          "prompt": "阅读 cache.ts，提交带真实行号的三个分支说明，并解释首次读取失败后下一次请求为何还能重试。",
+          "expectedOutcome": "区分已有值、已有 Promise、发起读取，并指出 finally 清理；不得宣称取消底层 I/O。",
+          "rubric": [
+            {
+              "id": "branches",
+              "criterion": "三个分支均有真实源码位置且条件正确。"
+            },
+            {
+              "id": "cleanup",
+              "criterion": "说明失败时 finally 的清理及未保证底层取消。"
+            }
+          ]
+        },
+        {
+          "id": "sf-transfer-task",
+          "kind": "transfer",
+          "prompt": "为四个独立 worker 写出一个可复核的并发时间线，判断当前代码的回源次数边界，说明增加共享锁还须处理什么。",
+          "expectedOutcome": "每个进程内合并，最多每进程一次在途回源；共享锁需考虑超时、持有者故障和释放安全，不能仅用 Map 声称全局唯一。",
+          "rubric": [
+            {
+              "id": "process-boundary",
+              "criterion": "时间线区分各进程的 Map 与同 Key 请求。"
+            },
+            {
+              "id": "failure-boundary",
+              "criterion": "说明共享协调的故障条件和当前代码未实现的部分。"
+            }
+          ]
+        }
+      ],
+      "mechanism": {
+        "problem": "缓存值尚未返回时，避免同进程同 Key 重复回源。",
+        "claims": [
+          {
+            "id": "sf-sharing",
+            "statement": "已有 running 时返回同一个 Promise；首个请求把 pending 放进 inFlight。",
+            "basis": "source",
+            "sourceRefs": [
+              {
+                "sourceId": "s:1",
+                "line": 9,
+                "endLine": 18
+              }
+            ],
+            "limitation": "仅进程内，同步发起读取且在途 Map 未被外部改动。"
+          },
+          {
+            "id": "sf-cleanup",
+            "statement": "无论成功或失败都通过 finally 删除 inFlight 条目。",
+            "basis": "source",
+            "sourceRefs": [
+              {
+                "sourceId": "s:1",
+                "line": 16
+              }
+            ],
+            "limitation": "不证明底层数据库请求已取消，也不保证全局唯一。"
+          }
+        ],
+        "counterexample": {
+          "condition": "把同一个 Key 的请求分配到四个独立进程。",
+          "prediction": "每个进程可能各自回源一次。",
+          "reason": "模块级 Map 不能跨进程共享。"
+        },
+        "transferQuestionIds": [
+          "sf-transfer"
+        ],
+        "validation": {
+          "method": "teaching-model",
+          "result": "固定参数下对照请求合并前后回源数，结果随 guide/finalize 复算。",
+          "limitation": "模型仅示范同进程同 Key 合并；并未运行真实数据库或验证生产性能。"
+        }
+      }
+    },
+    {
+      "id": "retry",
+      "title": "超时之后，真的失败了吗？",
+      "summary": "响应没有按时回来，不代表操作没有完成。通过重试与幂等，理解客户端状态和服务端状态的差别。",
+      "goal": "能区分响应超时与操作失败，并说明持久化幂等记录为何能避免重复副作用。",
+      "prerequisites": [],
+      "misconception": "“超时了就放心重试”会让扣款、下单等非幂等操作被执行多次。",
+      "explanation": [
+        {
+          "title": "两边的时钟不共享结论",
+          "body": "客户端计时结束，只能说明没有及时获得确认。服务端可能尚未处理、正在处理，也可能已经提交结果，只是响应仍在路上。"
+        },
+        {
+          "title": "退避减少压力，不保证去重",
+          "body": "指数退避延长连续重试间隔，降低重试带来的压力。即使等待很久，重复提交同一个非幂等操作仍可能产生重复副作用。"
+        },
+        {
+          "title": "幂等需要服务端共同参与",
+          "body": "同一个逻辑操作复用同一个幂等键，服务端原子地保存处理结果并返回它。键的作用域、过期策略、错误恢复和并发去重都需要明确。"
+        }
+      ],
+      "experiment": "retry",
+      "sourceIds": [
+        "s:4"
+      ],
+      "questions": [
+        {
+          "id": "retry-transfer",
+          "prompt": "一次付款超时后，客户端每次重试都生成一个全新幂等键，可以防止重复扣款吗？",
+          "options": [
+            "可以，只要带了键",
+            "不可以，同一逻辑操作必须复用同一个键",
+            "可以，指数退避会自动去重"
+          ],
+          "answer": 1,
+          "explanation": "不同键会被服务端视为不同操作。幂等需要同一操作复用同一键，并在服务端可靠地保存和查询结果。",
+          "kind": "transfer"
+        }
+      ]
+    },
+    {
+      "id": "ttl",
+      "title": "让过期时间，不再挤在同一秒",
+      "summary": "给多个 Key 的 TTL 加入随机抖动，观察回源峰值如何被分散，以及哪些问题仍然存在。",
+      "goal": "能解释 TTL 抖动改变的是到期分布，而不是总工作量，也不能独自解决单个热点 Key 的击穿。",
+      "prerequisites": [
+        "singleflight"
+      ],
+      "misconception": "“随机 TTL 会减少数据库总查询次数”是误解。这个实验只分散工作发生的时间。",
+      "explanation": [
+        {
+          "title": "相同到期时间会聚集工作",
+          "body": "批量写入的一组缓存如果使用相同 TTL，可能同时到期。到期后集中访问会形成回源峰值，而平均请求量会掩盖这个瞬间。"
+        },
+        {
+          "title": "抖动把到期点拉开",
+          "body": "在基础 TTL 上叠加有界随机量，让不同 Key 分布到不同时间桶。保持随机种子不变，可以公平比较不同抖动范围。"
+        },
+        {
+          "title": "分散多个 Key，保护不了单个热点",
+          "body": "一个热点 Key 无论何时到期，都可能有大量并发请求。它需要合并重建等单 Key 保护；抖动与 single-flight 可以结合使用。"
+        }
+      ],
+      "experiment": "ttl",
+      "sourceIds": [
+        "s:5"
+      ],
+      "questions": [
+        {
+          "id": "ttl-transfer",
+          "prompt": "1000 个 Key 加入随机 TTL 后，为什么仍然需要 single-flight？",
+          "options": [
+            "抖动会让所有 Key 一起过期",
+            "单个热点 Key 到期时仍可能有大量并发回源",
+            "随机数会让缓存失去内容"
+          ],
+          "answer": 1,
+          "explanation": "抖动降低多个 Key 同时过期的概率，但一个 Key 内部的并发没有被合并。两种机制解决不同维度的问题。",
+          "kind": "transfer"
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "id": "cache-architecture",
+      "title": "商品读取：入口、策略与数据源",
+      "question": "先看职责与边界，再进入函数细节。",
+      "conclusion": "API 负责组合读取与重试，缓存层合并同 Key 的在途读取，数据库层负责实际回源。",
+      "explanation": "模块图依据 examples/cache-service 的调用组织。重试、同 Key 合并和 TTL 分别处理不同问题；这里的数据库是教学用模拟，不是生产数据库。",
+      "role": "architecture",
+      "kind": "architecture",
+      "evidence": "inferred",
+      "theme": "dark",
+      "sourceIds": [
+        "s:3",
+        "s:0",
+        "s:1",
+        "s:2"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:3",
+          "line": 3,
+          "endLine": 5
+        },
+        {
+          "sourceId": "s:0",
+          "line": 4,
+          "endLine": 7
+        },
+        {
+          "sourceId": "s:1",
+          "line": 6,
+          "endLine": 19
+        }
+      ],
+      "nodeIds": [
+        "file:main.ts",
+        "file:api.ts",
+        "file:cache.ts",
+        "file:database.ts"
+      ],
+      "conceptIds": [],
+      "lanes": [
+        "请求入口",
+        "读取策略",
+        "数据源"
+      ],
+      "mainPath": [
+        "entry",
+        "api",
+        "cache",
+        "db"
+      ],
+      "groups": [
+        {
+          "id": "strategy",
+          "label": "读取策略 · examples/cache-service",
+          "nodeIds": [
+            "api",
+            "cache"
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "entry",
+          "label": "handleRequest",
+          "detail": "接收商品 ID 并返回结果",
+          "lane": 0,
+          "rank": 0,
+          "tone": "default",
+          "type": "frontend",
+          "projectNodeId": "file:main.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:3",
+              "line": 3,
+              "endLine": 5
+            }
+          ],
+          "pos": [
+            20,
+            80
+          ],
+          "width": 220
+        },
+        {
+          "id": "api",
+          "label": "getProduct",
+          "detail": "组合缓存读取与退避重试",
+          "lane": 1,
+          "rank": 0,
+          "tone": "accent",
+          "type": "backend",
+          "projectNodeId": "file:api.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:0",
+              "line": 4,
+              "endLine": 7
+            }
+          ],
+          "pos": [
+            360,
+            80
+          ],
+          "width": 230
+        },
+        {
+          "id": "cache",
+          "label": "同 Key 读取合并",
+          "detail": "进程内共享 Promise",
+          "lane": 1,
+          "rank": 1,
+          "tone": "accent",
+          "type": "backend",
+          "projectNodeId": "file:cache.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 6,
+              "endLine": 19
+            }
+          ],
+          "pos": [
+            360,
+            300
+          ],
+          "width": 230
+        },
+        {
+          "id": "db",
+          "label": "readProduct",
+          "detail": "教学用模拟数据库",
+          "lane": 2,
+          "rank": 1,
+          "tone": "default",
+          "type": "database",
+          "projectNodeId": "file:database.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:2",
+              "line": 1,
+              "endLine": 5
+            }
+          ],
+          "pos": [
+            790,
+            300
+          ],
+          "width": 220
+        }
+      ],
+      "edges": [
+        {
+          "source": "entry",
+          "target": "api",
+          "label": "商品 ID",
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:3",
+              "line": 4,
+              "endLine": 4
+            }
+          ]
+        },
+        {
+          "source": "api",
+          "target": "cache",
+          "label": "缓存读取 + 退避重试",
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:0",
+              "line": 6,
+              "endLine": 6
+            }
+          ]
+        },
+        {
+          "source": "cache",
+          "target": "db",
+          "label": "未命中时回源",
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 17
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "id": "entry",
+          "title": "找到入口",
+          "body": "handleRequest 将商品 ID 交给 API 层，尚未直接读库。",
+          "nodeIds": [
+            "entry",
+            "api"
+          ],
+          "edgeIndices": [
+            0
+          ],
+          "sourceRefs": [
+            {
+              "sourceId": "s:3",
+              "line": 3,
+              "endLine": 5
+            }
+          ]
+        },
+        {
+          "id": "policies",
+          "title": "组合读取策略",
+          "body": "API 把 loadSingleflight 交给 withRetry；合并和重试承担不同职责。",
+          "nodeIds": [
+            "api",
+            "cache"
+          ],
+          "edgeIndices": [
+            1
+          ],
+          "sourceRefs": [
+            {
+              "sourceId": "s:0",
+              "line": 4,
+              "endLine": 7
+            }
+          ]
+        },
+        {
+          "id": "origin",
+          "title": "确认实际回源",
+          "body": "缓存和在途表均未命中才调用 readProduct；数据库延迟为教学模拟。",
+          "nodeIds": [
+            "cache",
+            "db"
+          ],
+          "edgeIndices": [
+            2
+          ],
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 6,
+              "endLine": 19
+            },
+            {
+              "sourceId": "s:2",
+              "line": 1,
+              "endLine": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cache-read-flow",
+      "title": "一次读取的三条路径",
+      "question": "一次 loadSingleflight 调用会走哪条路径？",
+      "conclusion": "缓存命中直接返回；未命中且有同 Key 在途任务则等待；两者都没有才新建回源任务。",
+      "explanation": "按 loadSingleflight 的检查顺序阅读：先调用 readProduct 创建 pending，再在当前同步调用内登记到在途表；读取成功时写缓存，并在 finally 中清理。共享只发生在当前进程与相同 Key。",
+      "role": "flow",
+      "kind": "flow",
+      "evidence": "inferred",
+      "theme": "dark",
+      "sourceIds": [
+        "s:1"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 6,
+          "endLine": 19
+        }
+      ],
+      "nodeIds": [
+        "file:cache.ts"
+      ],
+      "conceptIds": [
+        "singleflight"
+      ],
+      "lanes": [
+        "检查与创建",
+        "返回或等待"
+      ],
+      "mainPath": [
+        "cache",
+        "flight",
+        "create",
+        "result"
+      ],
+      "groups": [],
+      "nodes": [
+        {
+          "id": "cache",
+          "label": "1. 检查有效缓存",
+          "detail": "",
+          "lane": 0,
+          "rank": 0,
+          "tone": "default",
+          "type": "gate",
+          "projectNodeId": "symbol:cache.ts:loadSingleflight",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 7,
+              "endLine": 8
+            }
+          ],
+          "pos": [
+            20,
+            60
+          ],
+          "width": 240
+        },
+        {
+          "id": "hit",
+          "label": "返回缓存值",
+          "detail": "",
+          "lane": 1,
+          "rank": 0,
+          "tone": "accent",
+          "type": "backend",
+          "projectNodeId": "symbol:cache.ts:loadSingleflight",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 8,
+              "endLine": 8
+            }
+          ],
+          "pos": [
+            520,
+            60
+          ],
+          "width": 240
+        },
+        {
+          "id": "flight",
+          "label": "2. 检查同 Key 在途任务",
+          "detail": "",
+          "lane": 0,
+          "rank": 1,
+          "tone": "default",
+          "type": "gate",
+          "projectNodeId": "symbol:cache.ts:loadSingleflight",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 9,
+              "endLine": 10
+            }
+          ],
+          "pos": [
+            20,
+            250
+          ],
+          "width": 240
+        },
+        {
+          "id": "wait",
+          "label": "等待已有 Promise",
+          "detail": "",
+          "lane": 1,
+          "rank": 1,
+          "tone": "accent",
+          "type": "queue",
+          "projectNodeId": "symbol:cache.ts:loadSingleflight",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 10,
+              "endLine": 10
+            }
+          ],
+          "pos": [
+            520,
+            250
+          ],
+          "width": 240
+        },
+        {
+          "id": "create",
+          "label": "创建并登记回源任务",
+          "detail": "成功写缓存 · finally 清理在途表",
+          "lane": 0,
+          "rank": 2,
+          "tone": "default",
+          "type": "backend",
+          "projectNodeId": "symbol:cache.ts:loadSingleflight",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 17
+            }
+          ],
+          "pos": [
+            20,
+            440
+          ],
+          "width": 240
+        },
+        {
+          "id": "result",
+          "label": "返回本次读取结果",
+          "detail": "",
+          "lane": 1,
+          "rank": 2,
+          "tone": "accent",
+          "type": "backend",
+          "projectNodeId": "symbol:cache.ts:loadSingleflight",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 18,
+              "endLine": 18
+            }
+          ],
+          "pos": [
+            520,
+            440
+          ],
+          "width": 240
+        }
+      ],
+      "edges": [
+        {
+          "source": "cache",
+          "target": "hit",
+          "label": "命中且未过期",
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 8,
+              "endLine": 8
+            }
+          ]
+        },
+        {
+          "source": "cache",
+          "target": "flight",
+          "label": "未命中",
+          "dashed": false,
+          "sourceSide": "bottom",
+          "targetSide": "top",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 8,
+              "endLine": 9
+            }
+          ]
+        },
+        {
+          "source": "flight",
+          "target": "wait",
+          "label": "已有任务",
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 10,
+              "endLine": 10
+            }
+          ]
+        },
+        {
+          "source": "flight",
+          "target": "create",
+          "label": "没有任务",
+          "dashed": false,
+          "sourceSide": "bottom",
+          "targetSide": "top",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 17
+            }
+          ]
+        },
+        {
+          "source": "create",
+          "target": "result",
+          "label": "返回结果",
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 18,
+              "endLine": 18
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "id": "cache-hit",
+          "title": "先检查有效缓存",
+          "body": "命中且未过期时直接返回，不创建回源任务。",
+          "nodeIds": [
+            "cache",
+            "hit"
+          ],
+          "edgeIndices": [
+            0
+          ],
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 7,
+              "endLine": 8
+            }
+          ]
+        },
+        {
+          "id": "join",
+          "title": "复用同 Key 在途任务",
+          "body": "缓存未命中后查看 inFlight；已有 Promise 时返回同一任务。",
+          "nodeIds": [
+            "flight",
+            "wait"
+          ],
+          "edgeIndices": [
+            1,
+            2
+          ],
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 9,
+              "endLine": 10
+            }
+          ]
+        },
+        {
+          "id": "create",
+          "title": "创建与清理",
+          "body": "没有在途任务才回源，成功写缓存，finally 清理在途表。",
+          "nodeIds": [
+            "create",
+            "result"
+          ],
+          "edgeIndices": [
+            3,
+            4
+          ],
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 18
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shared-promise-sequence",
+      "title": "Singleflight：共享在途 Promise",
+      "question": "singleflight 合并的是同一个 Key 的在途工作。",
+      "conclusion": "后到的调用者等待同一个 Promise；独立进程没有共享这份内存状态。",
+      "explanation": "这是源码机制的教学时序，不是生产抓取。A 建立在途任务之后，B 才能复用它；两次调用分别收到同一次读取的结果。失败后也要清理，才能让后续调用重试。",
+      "role": "mechanism",
+      "kind": "sequence",
+      "evidence": "inferred",
+      "theme": "dark",
+      "sourceIds": [
+        "s:1",
+        "s:2"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 6,
+          "endLine": 19
+        },
+        {
+          "sourceId": "s:2",
+          "line": 1,
+          "endLine": 5
+        }
+      ],
+      "nodeIds": [
+        "file:cache.ts"
+      ],
+      "conceptIds": [
+        "singleflight"
+      ],
+      "lanes": [
+        "调用者",
+        "缓存 / inFlight",
+        "数据库"
+      ],
+      "mainPath": [],
+      "groups": [],
+      "nodes": [
+        {
+          "id": "caller",
+          "label": "调用 A 与调用 B",
+          "detail": "",
+          "lane": 0,
+          "rank": 0,
+          "tone": "default",
+          "type": "frontend"
+        },
+        {
+          "id": "cache",
+          "label": "进程内在途表",
+          "detail": "",
+          "lane": 1,
+          "rank": 0,
+          "tone": "accent",
+          "type": "queue",
+          "projectNodeId": "file:cache.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 3,
+              "endLine": 19
+            }
+          ]
+        },
+        {
+          "id": "db",
+          "label": "readProduct",
+          "detail": "",
+          "lane": 2,
+          "rank": 0,
+          "tone": "default",
+          "type": "database",
+          "projectNodeId": "file:database.ts",
+          "sourceRefs": [
+            {
+              "sourceId": "s:2",
+              "line": 1,
+              "endLine": 5
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "source": "caller",
+          "target": "cache",
+          "label": "A：缓存未命中，进入回源分支",
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 7,
+              "endLine": 17
+            }
+          ]
+        },
+        {
+          "source": "cache",
+          "target": "db",
+          "label": "调用 readProduct（随后登记 pending）",
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 11,
+              "endLine": 17
+            }
+          ]
+        },
+        {
+          "source": "caller",
+          "target": "cache",
+          "label": "B：发现同 Key Promise，等待已有任务",
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 9,
+              "endLine": 10
+            }
+          ]
+        },
+        {
+          "source": "db",
+          "target": "cache",
+          "label": "返回读取结果",
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 12,
+              "endLine": 15
+            }
+          ]
+        },
+        {
+          "source": "cache",
+          "target": "cache",
+          "label": "更新缓存，清理在途表",
+          "dashed": false,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 13,
+              "endLine": 17
+            }
+          ]
+        },
+        {
+          "source": "cache",
+          "target": "caller",
+          "label": "A 与 B 分别得到结果",
+          "dashed": true,
+          "sourceRefs": [
+            {
+              "sourceId": "s:1",
+              "line": 18,
+              "endLine": 18
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tour": [
+    {
+      "id": "start",
+      "title": "先找到请求的入口",
+      "description": "handleRequest 接收商品 ID，把工作交给 API 层。先看职责，再深入细节。",
+      "nodeIds": [
+        "file:main.ts"
+      ],
+      "sourceRefs": [
+        {
+          "sourceId": "s:3",
+          "line": 1,
+          "endLine": 5
+        }
+      ],
+      "learning": {
+        "view": "structure",
+        "audience": "newcomer",
+        "question": "先找到请求的入口",
+        "diagramIds": [
+          "cache-architecture"
+        ],
+        "prerequisites": [],
+        "example": "请求商品详情：从 handleRequest 的 key 走到缓存再到读取。",
+        "checkpoint": "在源码中标出 key 的输入、传递和结果返回位置。"
+      }
+    },
+    {
+      "id": "api",
+      "title": "请求怎样走向缓存？",
+      "description": "getProduct 在读取失败时进行退避重试。这里重试读取，不能无条件用于写操作。",
+      "nodeIds": [
+        "file:api.ts"
+      ],
+      "conceptId": "retry",
+      "sourceRefs": [
+        {
+          "sourceId": "s:0",
+          "line": 1,
+          "endLine": 7
+        }
+      ],
+      "learning": {
+        "view": "business",
+        "audience": "newcomer",
+        "question": "请求怎样走向缓存？",
+        "diagramIds": [
+          "cache-architecture"
+        ],
+        "prerequisites": [],
+        "example": "请求商品详情：从 handleRequest 的 key 走到缓存再到读取。",
+        "checkpoint": "在源码中标出 key 的输入、传递和结果返回位置。"
+      }
+    },
+    {
+      "id": "cache",
+      "title": "最容易忽略的并发窗口",
+      "description": "缓存未命中时，inFlight 保存同一个 Key 的 Promise，让重复请求等待同一次回源。",
+      "nodeIds": [
+        "file:cache.ts"
+      ],
+      "conceptId": "singleflight",
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 1,
+          "endLine": 19
+        }
+      ],
+      "learning": {
+        "view": "mechanism",
+        "audience": "newcomer",
+        "question": "最容易忽略的并发窗口",
+        "diagramIds": [
+          "cache-read-flow"
+        ],
+        "prerequisites": [],
+        "example": "两个相隔 1ms 的同 Key 请求等待同一份读取结果。",
+        "checkpoint": "指出命中值、等待在途任务、发起回源三个分支的条件。"
+      }
+    },
+    {
+      "id": "db",
+      "title": "真正昂贵的工作发生在哪里",
+      "description": "readProduct 模拟一次 120 ms 的数据库读取。单步实验关注回源次数，不把示意延迟当生产测量。",
+      "nodeIds": [
+        "file:database.ts"
+      ]
+    },
+    {
+      "id": "ttl",
+      "title": "从一个 Key，看向一组 Key",
+      "description": "随机 TTL 分散不同 Key 的到期时刻。它与 single-flight 互补，而不是互相替代。",
+      "nodeIds": [
+        "file:ttl.ts"
+      ],
+      "conceptId": "ttl"
+    },
+    {
+      "id": "expert-cache",
+      "title": "共享 Promise 的失效与进程边界",
+      "description": "检查异常清理能否允许下一次读取，并分析多实例时为什么还会重复回源。",
+      "nodeIds": [
+        "file:cache.ts"
+      ],
+      "conceptId": "singleflight",
+      "sourceRefs": [
+        {
+          "sourceId": "s:1",
+          "line": 9,
+          "endLine": 18
+        }
+      ],
+      "learning": {
+        "view": "mechanism",
+        "audience": "experienced",
+        "question": "finally 何时释放在途状态？跨进程还能合并吗？",
+        "diagramIds": [
+          "shared-promise-sequence"
+        ],
+        "prerequisites": [],
+        "example": "首次数据库读取拒绝后重试；再把同 Key 分散到四个 worker。",
+        "checkpoint": "分别解释失败后的清理和多进程 Map 隔离，不把重试或 singleflight 说成全局幂等。"
+      }
+    }
+  ],
+  "warnings": [
+    "这是可核查的教学样例，源码在 examples/cache-service；数据库和实验时间均为示意，不代表生产实测。"
+  ]
+}

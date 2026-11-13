@@ -23,7 +23,7 @@ npm run skill:install
 
 其他安装位置：`npm run skill:install -- --agent claude-code`、`--agent agents`（通用 `~/.agents/skills`），或 `--target /技能父目录`。安装器对同一来源幂等，不覆盖其他同名目录。卸载时使用同一组位置参数加 `--uninstall`，只删除本项目链接。
 
-Skill 的脚本位于 `skills/ahatrace/scripts/ahatrace.mjs`。使用其绝对路径，从待分析项目目录运行；即使目标路径含中文、空格，也不会把输入解析到知因仓库。`doctor` 显示运行时位置；复制安装 Skill 时可用 `AHATRACE_ROOT` 显式指向完整项目。技能文件本身不是独立运行时，不支持只复制一个 SKILL.md 使用。
+Skill 的脚本位于 `skills/ahatrace/scripts/ahatrace.mjs`。使用其绝对路径，从待分析项目目录运行；即使目标路径含中文、空格，也不会把输入解析到知因仓库。`doctor` 显示运行时位置；复制安装 Skill 时可用 `AHATRACE_ROOT` 显式指向完整开发项目或轻量发行包运行时。技能文件本身不是独立运行时，不支持只复制一个 SKILL.md 使用。
 
 仅想体验展示效果，先执行 `npm run build` 和 `npm run demo:export`，再打开生成的 `dist-examples/ahatrace-demo.html`。修改阅读器时，在项目根目录执行 `npm run build`、`npm run dev -- --port 4173`，再打开 `http://127.0.0.1:4173/`。构建仅为阅读器和 HTML 导出准备资源。
 
@@ -77,7 +77,7 @@ npm run cli -- export examples/cache-project.ahatrace.json --include-source -o .
 
 ### 扫描覆盖范围
 
-支持扩展名：JS/TS 系列、Markdown、Python、Go、C#、Rust、Java、Vue、Svelte。JS/TS 有有限 AST 解析，其余只建立文件或文档节点并显示限制。
+支持扩展名：JS/TS 系列、Markdown、Python、Go、C#、Rust、Java、Vue、Svelte。默认 JS/TS 有有限 AST 解析；显式 Graphify 本地引擎增加 Python/Rust/C#/Go/Java 的 AST，其余建立文件或文档节点并显示限制。
 
 JS/TS 整文件支持顶层函数、类、接口、直接赋值的箭头/函数表达式和默认函数入口。默认/具名导入、导出别名、显式重导出与 export * 在已选完整来源间按符号绑定连接；不会把参数或局部变量遮蔽后的同名调用连到外部函数。匿名默认入口 ID 为 `symbol:路径:default`，具名默认声明仍使用实际名字。检索时附路径以消歧。可直接试用：
 
@@ -377,7 +377,7 @@ npm run build
 npm run cli -- export .local/learned.json -o .local/guide.html
 ```
 
-Skill 的 `build-html` 命令在运行时目录构建，后续 export 的相对输出仍属于目标项目。没有 HTML 模板时 export 明确失败，已有输出保留；context、lesson、diagram、guide、simulate 和 markdown 继续可用。
+开发安装的 Skill `build-html` 在运行时目录构建；轻量发行安装已含模板，直接确认可用，后续 export 的相对输出仍属于目标项目。没有 HTML 模板时 export 明确失败，已有输出保留；context、lesson、diagram、guide、simulate 和 markdown 继续可用。
 
 网页“导出 / 分享”可选完整材料、当前概念及必要前置、已追踪路径。JSON 可再编辑和导入；HTML 是可操作阅读器。
 
@@ -438,3 +438,116 @@ npm run format:check
 旧 schemaVersion: 1 材料允许缺少 diagrams，读取时视为空数组；导出新完整项目指南前需要由 Agent 补充图解。
 
 旧导出的 HTML 自带运行时代码，可以继续打开。新导出使用 `ahatrace-data` 容器，请使用当前构建模板重新生成。
+
+## 轻量发行安装
+
+维护者在源码目录执行 `npm ci`、`npm run release:pack`，得到 `dist-release/ahatrace-1.0.0.tgz`。此命令只制作本地安装包，不发布到 registry 或 GitHub。使用者将包放到本机后：
+
+```bash
+npm install --prefix ~/.local/share/ahatrace /绝对路径/ahatrace-1.0.0.tgz
+node ~/.local/share/ahatrace/node_modules/ahatrace/bin/ahatrace.mjs install-skill
+node ~/.local/share/ahatrace/node_modules/ahatrace/bin/ahatrace.mjs doctor
+```
+
+`doctor.runtime` 应为 `compiled`。保留安装目录；Skill 链接到其中的完整资源，不依赖开发 checkout。也可使用安装目录中的 `.bin/ahatrace`；以下命令示例中的 `npm run cli --` 可替换为该可执行路径。新目录可离线安装已获得的 tgz，核心命令没有需要下载的运行依赖。外部 Graphify 引擎和浏览器始终可选，不包含在核心包中。
+
+正式 `finalize` 的实际字形检查和 `--png` 需要可选的 `@playwright/test` 与已准备好的 Chromium。可在上述安装目录显式运行 `npm install --no-save @playwright/test`，再按 Playwright 的本机浏览器安装方法准备 Chromium。工具不会代为安装或下载。缺少浏览器时使用 `guide`，收据明确 `browser=skipped`；不能称为正式字形验收。发行包已带离线模板，`export` 不需要先构建；`build-html` 仅确认模板可用。
+
+## 多语言引擎、缓存与中文检索
+
+默认保持轻量 JS/TS 内存绑定。需要 Python、Rust、C#、Go、Java AST 时，明确提供受信 Graphify 源目录及已安装解析依赖的 Python：
+
+```bash
+npm run cli -- scan /项目根目录 --source src --source core/src \
+  --engine graphify --graphify-root /Graphify安装目录 \
+  --python /Python虚拟环境/bin/python --cache .local/analysis-cache \
+  -o .local/multilang.json
+```
+
+已验证 Graphify `0.9.105`（固定源码提交 `5eedffa87476a063a05bed96f17275ed63f05c1a`），其他版本需自行运行专项验收，不承诺私有库 API 恒定。解析器所需 Python 包由使用者准备；不自动安装 Graphify、目标依赖、模型或服务。适配只调用 Graphify 的 AST 提取库；选定完整源码复制到隔离目录后才传入解析器，不向它暴露目标项目路径、配置、隐藏项或未选依赖。JS/TS 继续使用内置绑定器；片段不解析。网络连接被禁用，子进程限 60 秒、8 MiB 输出，语法错误、缺语法包及上游失败明确报告。
+
+语言域分别绑定，避免同名 Python/Rust 文件互相连接；跨语言 FFI、宏展开、反射和运行分派不自动推断。Graphify 未解析端点作为带来源的诊断，不写成悬空关系或虚构实体。源码中存在的同名符号不意味着它们共享绑定。
+
+`--cache` 也适用于默认 JS/TS。每次仍读取当前选定来源，按内容与解析器版本判断复用：JS/TS 以保守的依赖组件缓存，相关组件变动后整体重绑；Graphify 按源码/语法版本缓存，并在选定内容或成员变化时保守重建该语言域，其他语言仍可复用。缓存目录可能含解析事实与源码线索，按本地材料保管。删除/重命名后从当前选择重组，旧缓存条目不会被枚举回图中；缓存不自动清理，可整体删除后冷扫。Graphify 固定隔离目录用独占创建防并发冲突，异常遗留时确认无进程后删除提示的工作目录。缓存损坏明确失败，不能偷偷将旧结果当新证据。
+
+这属于扫描事实的增量复用/重建，**不自动更新旧指南的断言、来源 hash 或图解**。已有材料仍用 `impact` 找复核范围，由 Agent 补读、修改草稿并重新 `finalize`。解析重建和语义复核分别报告。
+
+中文问题可以显式提供词表，例如 `vocabulary.json`：
+
+```json
+{ "合并请求": ["loadSingleflight"], "缓存": ["cache"] }
+```
+
+```bash
+npm run cli -- search examples/learning-project.ahatrace.json \
+  --query "合并请求" --vocabulary vocabulary.json
+```
+
+每个展开词必须出现在当前图的名称、路径、标签或职责等词汇中，每项最多六个词。输出 `expansion` 公开原词、备选词及 `explicit-vocabulary` 依据；每个原查询词之间仍为 AND，同一词的备选为 OR。不接 embedding，不从中文问题猜一个最高分符号；无匹配仍失败，同名候选及省略信息照常返回。核对实际节点后再交给 `context/plan --nodes`。
+
+## 语义导览与受众版本
+
+结构阅读计划只提供候选入口。Agent 根据真实任务编写 `tour` 草稿，每步有职责说明、精确来源和 `learning`：
+
+```json
+{
+  "steps": [
+    {
+      "id": "expert-cache",
+      "title": "共享 Promise 的异常边界",
+      "description": "沿 finally 检查失败后的释放，分析多进程隔离。",
+      "nodeIds": ["file:cache.ts"],
+      "conceptId": "singleflight",
+      "sourceRefs": [{ "sourceId": "s:1", "line": 9, "endLine": 18 }],
+      "learning": {
+        "view": "mechanism",
+        "audience": "experienced",
+        "question": "失败后能重新回源吗？其他进程会共享这个 Map 吗？",
+        "diagramIds": ["shared-promise-sequence"],
+        "prerequisites": [],
+        "example": "首次读取拒绝，再让四个 worker 同时请求。",
+        "checkpoint": "区分 finally 清理、底层取消和跨进程协调。"
+      }
+    }
+  ]
+}
+```
+
+ID 和行号仅适用随仓库提供的学习样例，其他项目必须核对实际材料。`view` 为 `structure/business/mechanism`，`audience` 为 `all/newcomer/experienced`，`prerequisites` 引用知识点 ID。业务步骤不能由目录名生成。草稿合并、按受众计划和交付：
+
+```bash
+npm run cli -- tour .local/visual.json --draft tour.json -o .local/narrated.json
+# 已存在同 ID 时需明确 --replace
+npm run cli -- plan examples/learning-project.ahatrace.json --audience newcomer
+npm run cli -- plan examples/learning-project.ahatrace.json --audience experienced
+npm run cli -- finalize examples/learning-project.ahatrace.json \
+  --audience experienced --repo-root examples/cache-service -o .local/expert-guide
+```
+
+入门计划先结构、业务、机制；深入计划先机制和约束。样例中前者解释 key 如何传递、命中/等待/回源分支；后者选共享 Promise 时序图，解释失败清理与进程边界。受众真实改变导览路径、例子和完成判断，图解仍与同一材料契约一致。`guide/finalize --audience` 将选定路径保存进交付的 project.json，指纹覆盖该版本。计划报告未安排的节点与步骤；它不表示语义已经完整。HTML 的背景便签仍仅为本地便签，不会自行生成这些语义版本。
+
+## 机制断言与真实任务评估
+
+`examples/learning-project.ahatrace.json` 是可复核的完整样例，由 `npm run demo:generate` 生成。知识点的可选 `mechanism` 保存问题、逐条断言（`basis=source/inference/observation`、sourceRefs、边界）、条件反例、显式迁移题 ID、验证方法/结果/限制。断言来源进入 context、来源新鲜度索引、impact 与分享包，不能因只藏在机制字段而丢失。教学模型验证必须绑定实际支持的 experiment，其他主题可以使用 source-review/project-test 记录，但工具不会替作者判定记录语义为真。
+
+题目可选 `kind=recall/transfer`，旧未标记题目按理解题处理。开放任务使用概念的可选 `tasks`，包含全局唯一 id、`kind=understanding/transfer`、prompt、expectedOutcome 和有唯一 ID 的 rubric 评分项。它们用于提交真实链路分析、反例时间线或改动设计产物，不能只靠选择题声称能完成工作任务。
+
+```bash
+npm run cli -- assess examples/learning-project.ahatrace.json --phase pre -o .local/pre-tasks.json
+npm run cli -- assess examples/learning-project.ahatrace.json --phase post -o .local/post-tasks.json
+npm run cli -- assess examples/learning-project.ahatrace.json --phase transfer -o .local/transfer-tasks.json
+```
+
+发题包不包含答案、解析或 expectedOutcome。按 responseTemplate 填写真实记录：唯一 id、匿名 participant、actor（`human/agent/fixture`）、materialFingerprint、阶段、startedAt/finishedAt，answers 中的 choice 从 0 开始。开放任务 taskResponses 附实际回答、reviewer、每项判断与理由，以及本地产物相对路径和 SHA256。模板中的 null 必须填写，不能将模板当观测数据。证据可以是分析文档、测试收据或代码文件，工具只读并核验指纹，**不会执行其中的脚本或测试命令**。
+
+```bash
+npm run cli -- score examples/learning-project.ahatrace.json \
+  --draft .local/actual-pre.json --evidence-root /评估产物根目录 -o .local/pre-score.json
+# actual-attempts.json 为各阶段原始作答记录的数组，不能用已计算的分数替代
+npm run cli -- evaluate examples/learning-project.ahatrace.json \
+  --draft .local/actual-attempts.json --evidence-root /评估产物根目录 -o .local/evaluation.json
+```
+
+必须逐题、逐任务和逐评分项覆盖；错误指纹、重复/遗漏、无效选项、倒置时间、同一参与者同阶段多份记录均拒绝。开放任务只有所有评分项通过才算该任务正确，选择题每题一项，accuracy 的分母为当前阶段全部题目与任务数。证据缺失、越界或字节变化时 CLI 不接受记录。审核理由属于记录者判断；文件 hash 一致不能证明答案正确，也不防作弊。
+
+报告逐人配对前测/后测正确率与耗时差，迁移题/任务另列正确率和耗时；缺阶段明确列出，不自动挑较高分。真人、Agent、夹具分开，空记录返回零参与者与未验证状态，不制造样本。前后测使用同组题，有重复作答效应，且未设计随机对照，因此 learningEffect 保持 unverified。当前机器回归证明评估链路可用，不能替代实际参与者研究、因果学习收益或生产改动验收。

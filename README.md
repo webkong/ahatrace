@@ -17,6 +17,15 @@ npm ci
 npm run skill:install
 ```
 
+For a prepared lightweight release archive, a source checkout is unnecessary:
+
+```bash
+npm install --prefix ~/.local/share/ahatrace /path/to/ahatrace-1.0.0.tgz
+node ~/.local/share/ahatrace/node_modules/ahatrace/bin/ahatrace.mjs install-skill
+```
+
+The archive contains the compiled CLI, complete Skill and offline HTML template. Core commands need no development dependencies; browser inspection is an optional add-on. Maintainers create it with `npm run release:pack`. This does not imply an already-published registry or GitHub release.
+
 Open a new agent session in the project you want to understand:
 
 ```text
@@ -41,6 +50,9 @@ It preserves unrelated skills. For a custom installation, use the same destinati
 ## What you can do
 
 - Explore a local project or import Understand-Anything / Graphify JSON.
+- Reuse versioned scan caches; opt into local Graphify AST analysis.
+- Author source-backed structure/business/mechanism tours with different audience paths and examples.
+- Assess understanding and transfer tasks with artifact fingerprints, paired outcomes and recorded time; human observations and tool fixtures stay separate.
 - Follow directed relationships with evidence labels and source references.
 - Create explanations, misconceptions, prerequisites, and transfer questions.
 - Compare deterministic singleflight, retry/idempotency, and TTL jitter experiments.
@@ -95,7 +107,7 @@ Five generated demos cover a cache request, singleflight, retry, TTL, and a docu
 
 ## Scope and data
 
-The scanner reads local text without executing the target project. It supports limited JS/TS AST analysis; other supported languages receive file-level nodes. Repeat `--source` to select root-relative files, directories or `file.ts:20-60` excerpts under one repository root; excerpts preserve real line ranges and hashes, with file-level nodes only. Default budgets are 150 candidate files and 6 MiB of source text; configure them with `--max-files` and `--max-bytes` (0 removes the corresponding budget). The material contract still caps each package at 500 sources, 2000 nodes, 8000 edges and 8 MiB JSON. Analyze larger repositories in separate module packages. The Skill standardizes scope, evidence, main flows, counterexamples and delivery review; convergence across agents has not been empirically verified. Static relationships and teaching simulations do not prove production behavior or learning gains.
+The scanner reads local text without executing the target project. Builtin mode supports limited JS/TS AST analysis; opt-in Graphify adds Python/Rust/C#/Go/Java AST analysis from isolated selected snapshots. Other languages receive file-level nodes. Repeat `--source` to select root-relative files, directories or `file.ts:20-60` excerpts under one repository root; excerpts preserve real line ranges and hashes, with file-level nodes only. Default budgets are 150 candidate files and 6 MiB of source text; configure them with `--max-files` and `--max-bytes` (0 removes the corresponding budget). The material contract still caps each package at 500 sources, 2000 nodes, 8000 edges and 8 MiB JSON. Analyze larger repositories in separate module packages. The Skill standardizes scope, evidence, main flows, counterexamples and delivery review; convergence across agents has not been empirically verified. Static relationships and teaching simulations do not prove production behavior or learning gains.
 
 Use `search --query` for ranked name/path lookup with match reasons and same-name candidates; explicit `--include-source` searches saved source ranges and returns bounded hit windows. Pass a verified node ID to `context` or `plan`. Search scores express lexical relevance, not correctness.
 

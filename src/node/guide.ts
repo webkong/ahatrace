@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { diagramFilename, requireVisualGuide } from '../core/diagram-schema';
 import { renderDiagramSvg } from '../core/diagram-svg';
 import { renderMarkdown } from '../core/markdown';
+import { buildReadingPlan } from '../core/reading-plan';
 import { scopeProject, describeScope, type ShareScope } from '../core/delivery';
 import { validateGuideReferences } from '../core/guide-references';
 import { validateScopeReport } from '../core/scope-report';
@@ -61,6 +62,7 @@ export interface GuideOptions {
   repoRoot?: string;
   renderCheck?: boolean;
   archifyRoot?: string;
+  audience?: 'newcomer' | 'experienced';
 }
 
 /** One pipeline for legacy guide and strict finalize. No publication before all requested gates pass. */
@@ -122,6 +124,18 @@ export async function writeGuide(
     });
     stage = 'render';
     const selected = scopeProject(checked, { kind: 'project' }, options.includeSource);
+    if (options.audience !== undefined) {
+      const plan = buildReadingPlan(selected, { audience: options.audience, limit: 50 });
+      selected.tour = plan.steps;
+      selected.warnings.push(
+        `阅读受众：${options.audience}；按对应任务导览组织路径、图解提示、例子与检查问题。结构候选仍需 Agent 核对；未安排 ${plan.scope.omittedNodeIds.length} 个节点。`,
+      );
+      stages.push({
+        id: 'audience',
+        status: 'passed',
+        detail: `${options.audience}：${plan.steps.length} 步；受众选择不证明学习效果`,
+      });
+    }
     const files = [];
     for (const [index, diagram] of selected.diagrams.entries())
       files.push({

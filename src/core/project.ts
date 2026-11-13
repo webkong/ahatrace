@@ -35,6 +35,7 @@ const questionSchema = z.object({
   options: z.array(text).min(2).max(6),
   answer: z.number().int().nonnegative(),
   explanation: text,
+  kind: z.enum(['recall', 'transfer']).optional(),
 });
 export const experimentKinds = ['singleflight', 'retry', 'ttl'] as const;
 const conceptSchema = z.object({
@@ -52,6 +53,45 @@ const conceptSchema = z.object({
   sourceIds: z.array(id).default([]),
   sourceRefs,
   questions: z.array(questionSchema).max(12).default([]),
+  tasks: z
+    .array(
+      z.object({
+        id,
+        kind: z.enum(['understanding', 'transfer']),
+        prompt: text,
+        expectedOutcome: text,
+        rubric: z
+          .array(z.object({ id, criterion: text }))
+          .min(1)
+          .max(8),
+      }),
+    )
+    .max(12)
+    .optional(),
+  mechanism: z
+    .object({
+      problem: text,
+      claims: z
+        .array(
+          z.object({
+            id,
+            statement: text,
+            basis: z.enum(['source', 'inference', 'observation']),
+            sourceRefs: sourceRefs.unwrap().min(1),
+            limitation: text,
+          }),
+        )
+        .min(1)
+        .max(12),
+      counterexample: z.object({ condition: text, prediction: text, reason: text }),
+      transferQuestionIds: z.array(id).min(1).max(12),
+      validation: z.object({
+        method: z.enum(['source-review', 'project-test', 'teaching-model']),
+        result: text,
+        limitation: text,
+      }),
+    })
+    .optional(),
 });
 export const projectSchema = z.object({
   schemaVersion: z.literal(1),
@@ -111,6 +151,17 @@ export const projectSchema = z.object({
         conceptId: id.optional(),
         languageLesson: z.string().max(12000).optional(),
         sourceRefs,
+        learning: z
+          .object({
+            view: z.enum(['structure', 'business', 'mechanism']),
+            audience: z.enum(['all', 'newcomer', 'experienced']),
+            question: text,
+            diagramIds: z.array(id).min(1).max(30),
+            prerequisites: z.array(id).max(20),
+            example: text,
+            checkpoint: text,
+          })
+          .optional(),
       }),
     )
     .max(100),
@@ -151,7 +202,10 @@ export function validateProject(input: unknown): Project {
       kind,
     );
   unique(
-    p.concepts.flatMap((c) => c.questions.map((q) => q.id)),
+    p.concepts.flatMap((c) => [
+      ...c.questions.map((q) => q.id),
+      ...(c.tasks ?? []).map((t) => t.id),
+    ]),
     '题目',
   );
   const nodes = new Set(p.nodes.map((n) => n.id));
@@ -182,7 +236,26 @@ export function validateProject(input: unknown): Project {
     check(e.sourceIds, sources, '关系来源');
   }
   for (const c of p.concepts) {
+    for (const task of c.tasks ?? [])
+      unique(
+        task.rubric.map((r) => r.id),
+        '任务评分项',
+      );
     checkRefs(c.sourceRefs);
+    for (const claim of c.mechanism?.claims ?? []) checkRefs(claim.sourceRefs);
+    if (c.mechanism) {
+      unique(
+        c.mechanism.claims.map((claim) => claim.id),
+        '机制断言',
+      );
+      check(
+        c.mechanism.transferQuestionIds,
+        new Set(c.questions.filter((q) => q.kind === 'transfer').map((q) => q.id)),
+        '迁移题',
+      );
+      if (c.mechanism.validation.method === 'teaching-model' && !c.experiment)
+        throw new Error('教学模型验证必须关联已支持实验');
+    }
     check(c.sourceIds, sources, '概念来源');
     check(c.prerequisites, concepts, '前置概念');
     unique(
@@ -207,6 +280,11 @@ export function validateProject(input: unknown): Project {
     checkRefs(t.sourceRefs);
     check(t.nodeIds, nodes, '导览节点');
     if (t.conceptId) check([t.conceptId], concepts, '导览知识点');
+    if (t.learning) {
+      if (!t.sourceRefs?.length) throw new Error('语义导览必须提供真实来源范围');
+      check(t.learning.diagramIds, new Set(p.diagrams.map((d) => d.id)), '导览图解');
+      check(t.learning.prerequisites, concepts, '导览前置');
+    }
   }
   for (const diagram of p.diagrams) {
     checkRefs(diagramSourceRefs(diagram));

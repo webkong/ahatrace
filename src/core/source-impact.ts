@@ -85,6 +85,10 @@ export function sourceImpact(project: Project, checks: SourceCheck[], options: I
         '知识点依赖该前置概念，需核对推导条件',
       );
   for (const step of project.tour) {
+    for (const id of step.learning?.diagramIds ?? [])
+      add(`diagram:${id}`, `tour:${step.id}`, 'reference', '语义导览引用图解');
+    for (const id of step.learning?.prerequisites ?? [])
+      add(`concept:${id}`, `tour:${step.id}`, 'reference', '语义导览引用前置知识');
     for (const nodeId of step.nodeIds)
       add(`node:${nodeId}`, `tour:${step.id}`, 'reference', '导览步骤引用该项目节点');
     if (step.conceptId)

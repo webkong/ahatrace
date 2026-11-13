@@ -4,6 +4,12 @@
 
 Initial public source preparation for AhaTrace（知因）:
 
+- Opt-in isolated local Graphify AST extraction for Python, Rust, C#, Go and Java, with syntax gates, language-domain isolation, explicit unresolved endpoints and bounded subprocesses.
+- Versioned JS/TS dependency-component caches and conservative Graphify language-domain rebuilds; current snapshots remove deleted/renamed entities without rewriting old explanations.
+- Explicit vocabulary expansion for cross-language questions, source-backed semantic tours and audience-specific illustrated guide paths.
+- Mechanism claims, counterexamples and practical task rubrics; answer-free assessments, artifact fingerprint checks and paired outcomes that separate humans, agents and fixtures.
+- A compiled, locally installable lightweight release archive with the full Skill and offline template; independent installation and browser add-on verification, without implicit publication.
+
 - Skill-first project understanding with source references and host-authored explanations.
 - Local scanning, Understand-Anything / Graphify JSON import, scoped context, and lesson validation.
 - Evidence-range source context with real snapshot coordinates, explicit gaps and missing/budget diagnostics instead of file-header-only excerpts.

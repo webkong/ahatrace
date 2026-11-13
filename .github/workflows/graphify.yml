@@ -1,0 +1,32 @@
+name: Optional Graphify AST integration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  graphify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Graphify-Labs/graphify
+          ref: 5eedffa87476a063a05bed96f17275ed63f05c1a
+          path: .local/engines/graphify
+          persist-credentials: false
+      - run: npm ci
+      - name: Prepare explicit AST environment
+        run: |
+          python3 -m venv .local/engines/python
+          .local/engines/python/bin/python -m pip install tree-sitter==0.25.2 tree-sitter-python==0.25.0 tree-sitter-rust==0.24.2 tree-sitter-c-sharp==0.23.5 networkx==3.7 numpy==2.5.4 rapidfuzz==3.14.6 pyyaml==6.0.3
+      - run: npm run test:graphify -- --engine-root .local/engines/graphify --python "$PWD/.local/engines/python/bin/python"

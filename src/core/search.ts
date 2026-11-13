@@ -6,6 +6,8 @@ export interface SearchOptions {
   limit?: number;
   /** Search saved source bodies and return bounded hit windows. Never reads local files. */
   includeSource?: boolean;
+  /** Explicit Agent/user mapping, restricted to vocabulary present in this snapshot. */
+  vocabulary?: Record<string, string[]>;
 }
 type Field =
   'id' | 'label' | 'originalId' | 'path' | 'tag' | 'summary' | 'layer' | 'languageNotes' | 'body';
@@ -45,7 +47,39 @@ export function searchProject(project: Project, options: SearchOptions) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 50)
     throw new Error('检索结果上限必须为 1–50 的整数');
   const bySource = new Map(project.sources.map((s) => [s.id, s]));
-  const patterns = [...literals.values()].map((term) => new RegExp(escape(term), 'iu'));
+  const vocabulary = options.vocabulary === undefined ? {} : options.vocabulary;
+  if (!vocabulary || typeof vocabulary !== 'object' || Array.isArray(vocabulary))
+    throw new Error('词表必须为关键词到词数组的对象');
+  if (Object.keys(vocabulary).length > 12) throw new Error('词表最多 12 项');
+  const corpus = project.nodes
+    .flatMap((n) => [n.label, n.id, n.originalId ?? '', n.summary, ...(n.tags ?? [])])
+    .concat(project.sources.map((s) => s.path))
+    .join('\n')
+    .toLowerCase();
+  for (const [key, values] of Object.entries(vocabulary)) {
+    if (
+      !key.trim() ||
+      !Array.isArray(values) ||
+      !values.length ||
+      values.length > 6 ||
+      values.some(
+        (s) =>
+          typeof s !== 'string' ||
+          !s.trim() ||
+          s.length > 100 ||
+          /\s/.test(s) ||
+          !corpus.includes(s.toLowerCase()),
+      )
+    )
+      throw new Error('词表必须显式映射到当前图谱已有的字面名称/路径/职责词，每项 1–6 个词');
+  }
+  const alternatives = terms.map((term) => [
+    ...new Set([term, ...(vocabulary[term] ?? []).map((s) => s.toLowerCase())]),
+  ]);
+  const patterns = terms.map(
+    (term) =>
+      new RegExp([literals.get(term)!, ...(vocabulary[term] ?? [])].map(escape).join('|'), 'iu'),
+  );
   const bodyCache = new Map<string, { lines: string[]; hits: Hit[][] }>();
   const missingBodies = new Set<string>();
   const nodeSources = (node: GraphNode) =>
@@ -120,8 +154,8 @@ export function searchProject(project: Project, options: SearchOptions) {
         let best: { field: Field; match: Signal['match']; points: number } | undefined;
         for (const field of fields) {
           const text = field.text.toLowerCase();
-          if (!text.includes(term)) continue;
-          const match = text === term ? 'exact' : 'substring';
+          if (!alternatives[index].some((word) => text.includes(word))) continue;
+          const match = alternatives[index].includes(text) ? 'exact' : 'substring';
           const points = field[match];
           if (!best || points > best.points) best = { field: field.field, match, points };
         }
@@ -220,6 +254,11 @@ export function searchProject(project: Project, options: SearchOptions) {
     project: { id: project.id, title: project.title, revision: project.revision },
     query,
     terms,
+    expansion: terms.map((term, i) => ({
+      term,
+      alternatives: alternatives[i],
+      basis: alternatives[i].length > 1 ? 'explicit-vocabulary' : 'literal',
+    })),
     totalMatches: ranked.length,
     truncated: ranked.length > matches.length,
     matches,

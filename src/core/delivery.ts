@@ -1,5 +1,5 @@
 import { validateProject, type Project } from './project';
-import { diagramSourceRefs } from './evidence';
+import { diagramSourceRefs, conceptSourceRefs } from './evidence';
 export type ShareScope =
   { kind: 'project' } | { kind: 'concept'; id: string } | { kind: 'path'; nodeIds: string[] };
 export function scopeProject(project: Project, scope: ShareScope, includeSource = false): Project {
@@ -54,8 +54,17 @@ export function scopeProject(project: Project, scope: ShareScope, includeSource 
         ...t,
         nodeIds: t.nodeIds.filter((n) => nodeIds.has(n)),
         conceptId: t.conceptId && conceptIds.has(t.conceptId) ? t.conceptId : undefined,
+        learning: t.learning
+          ? {
+              ...t.learning,
+              diagramIds: t.learning.diagramIds.filter((id) => p.diagrams.some((d) => d.id === id)),
+              prerequisites: t.learning.prerequisites.filter((id) => conceptIds.has(id)),
+            }
+          : undefined,
       }))
-      .filter((t) => t.nodeIds.length || t.conceptId);
+      .filter(
+        (t) => (t.nodeIds.length || t.conceptId) && (!t.learning || t.learning.diagramIds.length),
+      );
     p.description = `${scope.kind === 'concept' ? '知识点' : '路径'}分享 · ${p.description}`;
   }
   const refs = new Set([
@@ -64,7 +73,7 @@ export function scopeProject(project: Project, scope: ShareScope, includeSource 
     ...p.edges.flatMap((e) => e.sourceIds),
     ...p.edges.flatMap((e) => (e.sourceRefs ?? []).map((r) => r.sourceId)),
     ...p.concepts.flatMap((c) => c.sourceIds),
-    ...p.concepts.flatMap((c) => (c.sourceRefs ?? []).map((r) => r.sourceId)),
+    ...p.concepts.flatMap((c) => conceptSourceRefs(c).map((r) => r.sourceId)),
     ...p.tour.flatMap((t) => (t.sourceRefs ?? []).map((r) => r.sourceId)),
     ...(p.diagrams ?? []).flatMap((d) => d.sourceIds),
     ...p.diagrams.flatMap((d) => diagramSourceRefs(d).map((r) => r.sourceId)),

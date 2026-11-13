@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-portable/
 dist-examples/
+dist-release/
 public/portable.html
 test-results/
 test-results-production/

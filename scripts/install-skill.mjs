@@ -51,7 +51,7 @@ if (values.help) {
     await mkdir(parent, { recursive: true });
     await symlink(source, destination, process.platform === 'win32' ? 'junction' : 'dir');
     console.log(
-      `已安装 AhaTrace（知因）Skill：${destination}\n保留本项目目录；在新的 Agent 会话中调用 $ahatrace。`,
+      `已安装 AhaTrace（知因）Skill：${destination}\n保留运行时安装目录；在新的 Agent 会话中调用 $ahatrace。`,
     );
   }
 }

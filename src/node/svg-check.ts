@@ -1,6 +1,10 @@
 /** Actual font bounds inspection. Uses an installed browser, never downloads one or requests remote assets. */
 export async function inspectSvgFiles(files: { svg: string; name: string }[], png = false) {
-  const { chromium } = await import('@playwright/test');
+  const { chromium } = await import('@playwright/test').catch(() => {
+    throw new Error(
+      '实际字形/PNG 验收需要可选 @playwright/test 与已有 Chromium；发行安装目录可显式 npm install --no-save @playwright/test，再按其文档准备浏览器。无浏览器可用 guide，收据明确 skipped；不会自动安装。',
+    );
+  });
   let browser;
   try {
     browser = await chromium.launch();

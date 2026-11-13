@@ -8,6 +8,10 @@ export interface ScanOptions {
   maxBytes?: number;
   /** Literal paths relative to the scan root; files may end in :start-end. */
   sources?: string[];
+  engine?: 'builtin' | 'graphify';
+  graphifyRoot?: string;
+  python?: string;
+  cacheDir?: string;
 }
 interface LineRange {
   start: number;

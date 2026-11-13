@@ -19,15 +19,22 @@ try {
   if (major < 22 || (major === 22 && minor < 12)) throw new Error('需要 Node.js 22.12 或更新版本');
   const require = createRequire(path.join(root, 'package.json'));
   let runtime;
+  let compiled = false;
   try {
-    runtime = require.resolve('tsx/cli');
+    await access(path.join(root, 'runtime/node/cli.mjs'));
+    runtime = path.join(root, 'runtime/node/cli.mjs');
+    compiled = true;
   } catch {
-    throw new Error(`运行时依赖尚未安装，请在知因目录执行 npm ci：${root}`);
+    try {
+      runtime = require.resolve('tsx/cli');
+    } catch {
+      throw new Error(`运行时依赖尚未安装，请在知因目录执行 npm ci：${root}`);
+    }
   }
   const args = process.argv.slice(2);
   if (args[0] === 'doctor') {
     if (args.length !== 1) throw new Error('doctor 不接受其他参数');
-    await access(path.join(root, 'src/node/cli.ts'));
+    await access(compiled ? runtime : path.join(root, 'src/node/cli.ts'));
     console.log(
       JSON.stringify(
         {
@@ -36,6 +43,7 @@ try {
           node: process.version,
           htmlRequired: false,
           separateModelKeyRequired: false,
+          runtime: compiled ? 'compiled' : 'development',
         },
         null,
         2,
@@ -44,15 +52,24 @@ try {
   } else {
     const build = args[0] === 'build-html';
     if (build && args.length !== 1) throw new Error('build-html 不接受其他参数');
+    if (build && compiled) {
+      await access(path.join(root, 'dist-portable/index.html'));
+      console.log('离线 HTML 模板已包含在发行包，可直接 export；无需构建。');
+      process.exit(0);
+    }
     const child = build
       ? spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], {
           cwd: root,
           stdio: 'inherit',
         })
-      : spawn(process.execPath, [runtime, path.join(root, 'src/node/cli.ts'), ...args], {
-          cwd: process.cwd(),
-          stdio: 'inherit',
-        });
+      : spawn(
+          process.execPath,
+          compiled ? [runtime, ...args] : [runtime, path.join(root, 'src/node/cli.ts'), ...args],
+          {
+            cwd: process.cwd(),
+            stdio: 'inherit',
+          },
+        );
     process.exitCode = await new Promise((resolve, reject) => {
       child.once('error', reject);
       child.once('exit', (code) => resolve(code ?? 1));

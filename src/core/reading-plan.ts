@@ -93,6 +93,45 @@ export function buildReadingPlan(project: Project, goal: ReadingGoal = {}) {
     grouped.set(key, [...(grouped.get(key) ?? []), id]);
   }
   const task = goal.task?.trim() || '理解入口、数据流和关键边界';
+  const semantic = project.tour.filter(
+    (s) =>
+      s.learning &&
+      ['all', audience].includes(s.learning.audience) &&
+      (!focused || s.nodeIds.some((id) => relatedIds.has(id))),
+  );
+  if (semantic.length) {
+    const order =
+      audience === 'newcomer'
+        ? ['structure', 'business', 'mechanism']
+        : ['mechanism', 'business', 'structure'];
+    const selected = [...semantic]
+      .sort((a, b) => order.indexOf(a.learning!.view) - order.indexOf(b.learning!.view))
+      .slice(0, limit);
+    const scheduled = new Set(selected.flatMap((s) => s.nodeIds));
+    return {
+      audience,
+      task,
+      known: goal.known ?? '',
+      steps: selected,
+      scope: {
+        mode: goal.query !== undefined ? 'query' : goal.nodeIds !== undefined ? 'nodes' : 'project',
+        anchorNodeIds: anchorIds,
+        relatedNodeIds: traversal,
+        scheduledNodes: scheduled.size,
+        omittedNodeIds: traversal.filter((id) => !scheduled.has(id)),
+        truncated: selected.length < semantic.length || traversal.some((id) => !scheduled.has(id)),
+        omittedStepIds: semantic.filter((s) => !selected.includes(s)).map((s) => s.id),
+        ambiguousRelations: relations
+          .filter(
+            (e) =>
+              relatedIds.has(e.source) && relatedIds.has(e.target) && e.evidence === 'ambiguous',
+          )
+          .map((e) => e.id),
+      },
+      diagnostics: anchors.length > 1 ? [`匹配 ${anchors.length} 个锚点，未自动消歧。`] : [],
+      note: '采用 Agent 编写并绑定来源与图解的语义导览；受众决定路径、例子和检查问题。不是运行轨迹或已验证学习效果。',
+    };
+  }
   const groups = [...grouped].flatMap(([key, ids]) => {
     const chunks: [string, string[]][] = [];
     let chunk: string[] = [],
@@ -113,7 +152,7 @@ export function buildReadingPlan(project: Project, goal: ReadingGoal = {}) {
     if (chunk.length) chunks.push([key, chunk]);
     return chunks;
   });
-  const steps = groups.slice(0, limit).map(([key, ids], i) => {
+  const steps: Project['tour'] = groups.slice(0, limit).map(([key, ids], i) => {
     const first = byId.get(ids[0])!;
     const refs = new Map<string, SourceRef>();
     for (const id of ids)
