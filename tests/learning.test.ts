@@ -17,7 +17,7 @@ function draft() {
   };
 }
 describe('Agent 上下文', () => {
-  it('按范围提取来源，默认无正文，查询无匹配不会回退成全量', () => {
+  it('按范围提取来源，默认无正文，查询无匹配明确失败', () => {
     const p = project();
     const context = projectContext(p, { query: 'cache' });
     expect(
@@ -30,8 +30,7 @@ describe('Agent 上下文', () => {
     expect(
       context.sources.every((source) => !('content' in source) && !('excerpt' in source)),
     ).toBe(true);
-    expect(projectContext(p, { query: 'UNMATCHED-985' }).nodes).toEqual([]);
-    expect(projectContext(p, { query: 'UNMATCHED-985' }).sources).toEqual([]);
+    expect(() => projectContext(p, { query: 'UNMATCHED-985' })).toThrow('未匹配');
   });
   it('有向路径保持顺序，缺少终点、反向不可达和过长路径明确拒绝', () => {
     const p = project();

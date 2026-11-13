@@ -206,7 +206,7 @@
       "title": "一次读取的三条路径",
       "question": "一次 loadSingleflight 调用会走哪条路径？",
       "conclusion": "缓存命中直接返回；未命中且有同 Key 在途任务则等待；两者都没有才新建回源任务。",
-      "explanation": "按 loadSingleflight 的检查顺序阅读。新建任务必须先登记在途表；完成时写缓存，并在 finally 中清理在途状态。共享只发生在当前进程与相同 Key。",
+      "explanation": "按 loadSingleflight 的检查顺序阅读：先调用 readProduct 创建 pending，再在当前同步调用内登记到在途表；读取成功时写缓存，并在 finally 中清理。共享只发生在当前进程与相同 Key。",
       "role": "flow",
       "kind": "flow",
       "evidence": "inferred",
@@ -498,7 +498,7 @@
         {
           "source": "caller",
           "target": "cache",
-          "label": "A：缓存未命中，创建 Promise 并登记",
+          "label": "A：缓存未命中，进入回源分支",
           "sourceRefs": [
             {
               "sourceId": "s:1",
@@ -510,12 +510,12 @@
         {
           "source": "cache",
           "target": "db",
-          "label": "开始一次回源读取",
+          "label": "调用 readProduct（随后登记 pending）",
           "sourceRefs": [
             {
               "sourceId": "s:1",
               "line": 11,
-              "endLine": 11
+              "endLine": 17
             }
           ]
         },

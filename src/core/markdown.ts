@@ -1,6 +1,8 @@
 import type { Project } from './project';
 import { evidenceLabels, roleLabels } from './diagram-schema';
 import { edgeEvidenceLabels, type SourceRef } from './evidence';
+import { diagramImage } from './guide-references';
+import { renderExperimentReport, type ExperimentReport } from './experiment-report';
 
 const text = (value: string) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -12,7 +14,11 @@ function code(value: string, language: string) {
 }
 
 // 输入是经过范围裁剪的材料；是否含源码由调用方显式选择。
-export function renderMarkdown(project: Project, diagramFiles?: Record<string, string>): string {
+export function renderMarkdown(
+  project: Project,
+  diagramFiles?: Record<string, string>,
+  experiments?: ExperimentReport,
+): string {
   const cite = (refs: SourceRef[] = []) =>
     refs
       .map((ref) => {
@@ -34,7 +40,7 @@ export function renderMarkdown(project: Project, diagramFiles?: Record<string, s
         lines.push(
           `### ${text(diagram.title)}`,
           `**${text(diagram.question)}**`,
-          `![${text(diagram.title)}](${diagramFiles[diagram.id]})`,
+          diagramImage(diagram.title, diagramFiles[diagram.id]),
           `**读图结论：${text(diagram.conclusion)}**`,
           text(diagram.explanation),
           `证据类型：${evidenceLabels[diagram.evidence]}。依据：${
@@ -115,6 +121,7 @@ export function renderMarkdown(project: Project, diagramFiles?: Record<string, s
     lines.push(`依据来源 ID：${text(concept.sourceIds.join(', ') || '未提供，需要核实')}`);
     if (concept.sourceRefs?.length) lines.push(`精确依据：${cite(concept.sourceRefs)}。`);
   }
+  if (experiments?.comparisons.length) lines.push(renderExperimentReport(experiments));
   if (project.sources.length) {
     if (diagramFiles) lines.push('<details>\n<summary>展开源码索引与内容指纹</summary>\n');
     const sources = ['| 来源 ID | 相对路径 | 起始行 | SHA256 |', '| --- | --- | --- | --- |'];

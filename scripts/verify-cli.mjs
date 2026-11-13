@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 
 const run = promisify(execFile);
 const taskDirectory = await mkdtemp(path.join(tmpdir(), 'ahatrace-cli-'));
@@ -42,6 +43,175 @@ try {
   await cli(['scan', 'examples/cache-service', '-o', output('scanned.json')]);
   await cli(['validate', output('scanned.json')]);
   checks.push('scan+validate');
+  await cli([
+    'guide',
+    'examples/cache-project.ahatrace.json',
+    '--concept',
+    'singleflight',
+    '-o',
+    output('focused-guide'),
+  ]);
+  await cli(['check', output('focused-guide')]);
+  const focused = JSON.parse(await readFile(output('focused-guide/project.json'), 'utf8'));
+  assert.equal(focused.diagrams.length, 2);
+  assert.ok(focused.sources.every((s) => !s.content));
+  const focusedScope = JSON.parse(await readFile(output('focused-guide/scope.json'), 'utf8'));
+  assert.equal(focusedScope.mode, 'focused');
+  assert.equal(focusedScope.diagrams.omittedIds.length, 1);
+  const guideGuard = await readFile(output('focused-guide/guide.md'), 'utf8');
+  const receiptGuard = await readFile(output('focused-guide/verification.json'), 'utf8');
+  const scopeGuardText = await readFile(output('focused-guide/scope.json'), 'utf8');
+  for (const [file, content, error] of [
+    [
+      'scope.json',
+      JSON.stringify({ ...focusedScope, nodes: { ...focusedScope.nodes, includedIds: [] } }),
+      '保留 ID 与材料不一致',
+    ],
+    ['guide.md', `\`\`\`markdown\n${guideGuard}\n\`\`\``, '缺少独立图片引用'],
+  ]) {
+    const receipt = JSON.parse(receiptGuard);
+    receipt.artifacts.find((a) => a.path === file).sha256 = createHash('sha256')
+      .update(content)
+      .digest('hex');
+    await writeFile(output(`focused-guide/${file}`), content);
+    await writeFile(output('focused-guide/verification.json'), JSON.stringify(receipt));
+    await cli(['check', output('focused-guide')], 1);
+    assert.ok(steps.at(-1).stderr.includes(error));
+    await writeFile(
+      output(`focused-guide/${file}`),
+      file === 'guide.md' ? guideGuard : scopeGuardText,
+    );
+    await writeFile(output('focused-guide/verification.json'), receiptGuard);
+  }
+  checks.push(
+    'check rejects inconsistent coverage and code-only images even when artifact hashes are recomputed',
+  );
+  const experimentText = await readFile(output('focused-guide/experiments.json'), 'utf8');
+  const experiments = JSON.parse(experimentText);
+  assert.equal(experiments.comparisons.length, 1);
+  const comparison = experiments.comparisons[0];
+  assert.deepEqual(comparison.conceptIds, ['singleflight']);
+  for (const result of [comparison.baseline, comparison.comparison]) {
+    await cli(['simulate', comparison.kind, '--params', JSON.stringify(result.parameters)]);
+    assert.deepEqual(JSON.parse(steps.at(-1).stdout), result);
+    for (const assumption of result.assumptions) assert.ok(guideGuard.includes(assumption));
+  }
+  const corruptedExperiment = experimentText.replace('"value": "12"', '"value": "999"');
+  const experimentReceipt = JSON.parse(receiptGuard);
+  experimentReceipt.artifacts.find((a) => a.path === 'experiments.json').sha256 = createHash(
+    'sha256',
+  )
+    .update(corruptedExperiment)
+    .digest('hex');
+  await writeFile(output('focused-guide/experiments.json'), corruptedExperiment);
+  await writeFile(output('focused-guide/verification.json'), JSON.stringify(experimentReceipt));
+  await cli(['check', output('focused-guide')], 1);
+  assert.ok(steps.at(-1).stderr.includes('复算不一致'));
+  await writeFile(output('focused-guide/experiments.json'), experimentText);
+  await writeFile(output('focused-guide/verification.json'), receiptGuard);
+  checks.push(
+    'scoped experiment comparisons match simulate exactly, preserve assumptions and reject rehashed false metrics',
+  );
+  for (const options of [
+    ['--concept', ''],
+    ['--nodes', ''],
+    ['--concept', '', '--nodes', 'file:cache.ts'],
+    ['--concept', 'retry'],
+    ['--concept', 'singleflight', '--mode', 'project'],
+    ['--mode', ''],
+  ]) {
+    await cli(
+      ['guide', 'examples/cache-project.ahatrace.json', ...options, '-o', output('focused-guide')],
+      1,
+    );
+    assert.equal(await readFile(output('focused-guide/guide.md'), 'utf8'), guideGuard);
+  }
+  await cli([
+    'guide',
+    'examples/cache-project.ahatrace.json',
+    '--nodes',
+    'file:cache.ts',
+    '--include-source',
+    '-o',
+    output('nodes-guide'),
+  ]);
+  const nodeGuide = JSON.parse(await readFile(output('nodes-guide/project.json'), 'utf8'));
+  assert.equal(nodeGuide.diagrams.length, 2);
+  assert.ok(nodeGuide.sources.some((s) => s.content));
+  await writeFile(output('scope-guard.txt'), 'KEEP-SCOPE-GUARD');
+  for (const command of ['markdown', 'export']) {
+    await cli(
+      [
+        command,
+        'examples/cache-project.ahatrace.json',
+        '--nodes',
+        '',
+        '-o',
+        output('scope-guard.txt'),
+      ],
+      1,
+    );
+    assert.equal(await readFile(output('scope-guard.txt'), 'utf8'), 'KEEP-SCOPE-GUARD');
+  }
+  checks.push(
+    'concept/node guides contain whole diagrams and hashed coverage, default to focused, reject blank/conflicting/no-diagram scopes and preserve existing output across exports',
+  );
+  await cli([
+    'context',
+    output('scanned.json'),
+    '--query',
+    'cache',
+    '--limit',
+    '1',
+    '-o',
+    output('scope.json'),
+  ]);
+  const scopeReport = JSON.parse(await readFile(output('scope.json'), 'utf8'));
+  assert.equal(scopeReport.scope.mode, 'query');
+  assert.equal(scopeReport.scope.selectedNodeIds.length, 1);
+  assert.equal(scopeReport.scope.omittedNodeIds.length, scopeReport.matchedNodes - 1);
+  assert.ok(scopeReport.scope.omittedNodeIds.length > 0);
+  const scopeGuard = await readFile(output('scope.json'), 'utf8');
+  for (const options of [
+    ['--query', ''],
+    ['--query', ' \t'],
+    ['--query', 'UNMATCHED-985'],
+    ['--query', '', '--nodes', 'file:cache.ts'],
+    ['--nodes', ''],
+    ['--from', '', '--to', 'file:database.ts'],
+  ]) {
+    await cli(['context', output('scanned.json'), ...options, '-o', output('scope.json')], 1);
+    assert.equal(await readFile(output('scope.json'), 'utf8'), scopeGuard);
+  }
+  checks.push(
+    'context reports omitted scope, rejects blank/missing/conflicting ranges and preserves existing output',
+  );
+  await mkdir(output('late-entry'));
+  await writeFile(
+    output('late-entry/main.ts'),
+    `${'// unrelated file header padding padding\n'.repeat(180)}export function lateEntry() {\n  return 'SAVED-LATE-IMPLEMENTATION';\n}\n`,
+  );
+  await cli(['scan', output('late-entry'), '-o', output('late-entry.json')]);
+  await writeFile(output('late-entry/main.ts'), '// MUTATED-CURRENT-FILE\n');
+  await cli([
+    'context',
+    output('late-entry.json'),
+    '--nodes',
+    'symbol:main.ts:lateEntry',
+    '--include-source',
+    '-o',
+    output('late-context.json'),
+  ]);
+  const lateContext = JSON.parse(await readFile(output('late-context.json'), 'utf8'));
+  assert.equal(lateContext.sources[0].selection, 'references');
+  assert.equal(lateContext.sources[0].snippets[0].line, 181);
+  assert.equal(lateContext.sources[0].snippets[0].endLine, 183);
+  assert.ok(lateContext.sources[0].excerpt.includes('SAVED-LATE-IMPLEMENTATION'));
+  assert.ok(!lateContext.sources[0].excerpt.includes('unrelated file header'));
+  assert.ok(!lateContext.sources[0].excerpt.includes('MUTATED-CURRENT-FILE'));
+  checks.push(
+    'context selects late-function evidence at real lines from the saved snapshot, without reading current files',
+  );
   await cli(['scan', 'examples/function-entry', '-o', output('function-entry.json')]);
   await cli(['validate', output('function-entry.json')]);
   const functionEntry = JSON.parse(await readFile(output('function-entry.json'), 'utf8'));

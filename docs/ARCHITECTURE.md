@@ -17,7 +17,7 @@ skills/ahatrace 当前 Agent 工作流、创作参考与跨目录命令启动器
 
 `features → core`、`app → features/core`、`node → core`。浏览器构建不依赖 `node`，`core` 不依赖 React 和 Node。项目唯一开发规则见根目录 `AGENTS.md`。
 
-Skill 是产品主入口：它通过跨目录启动器调用 Node CLI，由当前 Agent 完成源码阅读和讲解，不默认调用独立模型适配器。`context.ts` 拥有有来源的范围上下文，`lesson.ts` 拥有草稿合并，`markdown.ts` 拥有学习文档，`simulation.ts` 拥有实验参数边界；这些能力均在 core，复用 Project 契约、图查询和实验纯函数。CLI 仅负责参数与文件，React 阅读器是按需展示层。
+Skill 是产品主入口：它通过跨目录启动器调用 Node CLI，由当前 Agent 完成源码阅读和讲解，不默认调用独立模型适配器。`context.ts` 拥有有来源的范围上下文，`source-context.ts` 拥有按证据行段提取快照和正文预算，`lesson.ts` 拥有草稿合并，`markdown.ts` 拥有学习文档，`simulation.ts` 拥有实验参数边界；这些能力均在 core，复用 Project 契约、图查询和实验纯函数。CLI 仅负责参数与文件，React 阅读器是按需展示层。
 
 ## 2. 数据流
 
@@ -114,11 +114,15 @@ ScanOptions.sources（CLI 可重复 --source）在统一根目录内选择文件
 
 `src/node/guide.ts` 拥有统一 contract → evidence → render → browser → references → publish 管线。finalize 使用 node/evidence.ts 核验当前文件、node/svg-check.ts 在无网络无脚本的已有 Chromium 中检查实际字形；任一阶段失败不发布。verification.json 绑定材料与 SVG/PNG/Markdown 指纹，check 检查后续变化。收据不签名，visualReview 明确 not-requested。guide 是兼容入口，未请求的浏览器/来源检查明确 skipped。完整项目至少有架构、流程、机制；focused 至少一张。
 
+`core/guide-references.ts` 拥有图片标题转义与受控 Markdown 的独立配图引用校验，跳过围栏代码块和 HTML 注释；每张图须有 SVG 或 PNG 引用，实际引用文件须在收据中，不能仅凭另一个格式的文件存在通过。`core/scope-report.ts` 拥有范围清单的结构、唯一性、集合一致性与请求/图型模式校验。Node 的生成和 check 复用这些纯规则；check 在核对文件指纹后继续检查图文和范围一致性。原始完整材料未打包时，省略 ID 的原始归属无法仅凭局部包验证，重写未签名收据也不形成可信证明。
+
 node/archify.ts 是显式本地编译器适配，支持 architecture/workflow/sequence/lifecycle 的原生校验和构图，提取受控独立 SVG 后仍走字形检查。comparison 拒绝，自调用仅在可保真时映射为入站消息后的内部动作注释。不会默认安装依赖或启动额外模型。HTML 继续用内置渲染器，不声称与 Archify 像素一致。
 
 ## 6. 实验模型
 
 纯函数接受参数，返回 `Simulation`：时间帧、汇总指标、结论、假设。每帧包含时间、说明、示意业务计数、等待和完成状态；界面只负责展示与播放。
+
+`core/experiment-report.ts` 拥有指南实验报告：从保留概念的显式 experiment 绑定按模型去重，复用 runExperiment 生成固定参数的单变量对照，同时渲染参数/指标/假设和复算命令。报告以 Project ID、revision、conceptIds 绑定材料；校验通过重新计算比较完整结果（JSON 对象键顺序不影响），不执行输入脚本或采信输入指标。node/guide.ts 只负责在 experiments 阶段调用、将 experiments.json 纳入指纹并发布；check 复用复算与受控指南结果区校验。无关联模型则 skipped 且不生成文件，旧无该阶段的收据保持兼容。guideContentLines 为配图与结果区检查共用的围栏/注释过滤器。教学模型与目标运行验证分离，HTML 继续直接使用同一模拟能力。
 
 | 模型         | 参数与机制                                                  | 不变量与限制                                                            |
 | ------------ | ----------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -157,6 +161,12 @@ node/archify.ts 是显式本地编译器适配，支持 architecture/workflow/se
 唯一 Skill 源目录是 `skills/ahatrace`，安装器链接完整目录到指定技能父目录，已有其他来源不覆盖；卸载仅移除本项目链接。运行时路径由启动器的真实文件位置解析，或用 `AHATRACE_ROOT` 显式指定，不把本机绝对路径写入可分发文件。输入输出相对路径保留调用者工作目录，只有显式 `build-html` 在运行时根目录启动构建。
 
 默认闭环不需要 dist 或 portable 模板：scan/import → context/plan → 当前 Agent 讲解/图解草稿 → lesson/diagram → finalize/check → guide.md + SVG + JSON + verification.json。finalize 后台使用已有 Chromium，不把网页当入口；guide 保留无浏览器兼容路径；simulate 返回确定性的指标与假设。context 默认 12 节点、上限 50，三种选择范围互斥；正文默认省略，显式读取至多每来源 3000 字符、总计 24000 字符，最多 200 条范围内关系，并标记截断。该 JSON 是局部上下文，不冒充完整 Project。
+
+context 的显式正文取自所选节点、范围内关系、相关概念和图解（含对象/步骤）的全部精确引用。core/source-context.ts 合并相交/相邻行段，按实际行序返回 snippets 和 requestedRanges；无引用才走 file-start 兼容路径。来源起点/endLine 约束实际范围，超出快照、缺正文与预算不足各有 omittedRanges 原因；不根据当前文件重定位。兼容 excerpt 在不连续片段间插入分隔符并计入预算，snippets 带真实 UTF-16 行列，裁剪不破坏代理对/CRLF。来源 truncated 只表示请求证据有遗漏，不把未请求正文算作缺失；不读取本地文件，不更新快照，也不据此证明实现完整或断言成立。
+
+core/context.ts 按参数存在性判定范围互斥，显式空白/无匹配查询与无效节点/路径失败；默认概览兼容无图节点的 authored 材料。节点稳定去重后裁剪，scope 返回选中/省略节点与所选子图的关系省略清单。同名候选按规范化名称在裁剪前收集，diagnostics 不将裁剪后单节点视为已消歧；不改变词面匹配和路径方向。图解相关性同时匹配 nodeIds、conceptIds 和图内 projectNodeId，保留完整图解及全部证据，而不把局部上下文变成可直接发布的 Project。CLI 沿用 core 的失败信息和原子输出保护。
+
+局部发布由 core/delivery.ts 的 scopeProject 与 describeScope 拥有：前者保留完整图解/前置讲解并重验 Project，后者比较实际投影，生成无正文的保留/省略 ID 清单。图解显式 nodeIds/conceptIds 仍是完整性约束；未声明这些关联时可凭图内 projectNodeId 命中保留整图，范围外可选链接移除，所有证据保留。node/guide.ts 先校验完整输入，再按显式 scope 投影、默认选择 focused，针对保留来源执行两次核验；整项目维持原始核验范围和三图默认。局部包的 scope.json 与图文/材料共同写入 staging 并纳入收据，check 认可且要求该范围文件；原有无范围清单的整项目收据保持兼容。CLI 只解析 concept/nodes，复用同一范围规则防止空参数退回全量，不能从被裁剪的 context JSON 直接发布成品。
 
 `test:skill` 在独立且含空格/中文的目录复制最小运行时，通过临时安装的完整 Skill 调用；禁止 TCP/fetch，清除额外模型配置，开始时没有任何构建/HTML。完成默认闭环后才加入阅读器源码，通过实际 build-html 入口构建并验证可选 HTML；另验复制 Skill 后通过 AHATRACE_ROOT 指定运行时。它验证命令与数据边界，不证明所有 Agent 的自动发现或自由生成质量。
 

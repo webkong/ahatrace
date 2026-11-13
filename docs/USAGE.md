@@ -134,9 +134,15 @@ npm run cli -- simulate retry --params '{"idempotent":true}'
 npm run cli -- simulate ttl --params '{"keys":200,"jitter":0,"seed":42}'
 ```
 
-search、context、simulate、markdown 默认写 stdout，可用 `-o` 写入文件。context 的 query、nodes、from/to 三种范围互斥；默认前 12 节点，可用 `--limit 1–50` 调整。无匹配不会回退到无关节点。有向路径不可达或超过上限时明确失败。
+search、context、simulate、markdown 默认写 stdout，可用 `-o` 写入文件。context 的 query、nodes、from/to 三种范围按参数是否提供判断互斥；默认前 12 节点，可用 `--limit 1–50` 调整。显式空白查询、无匹配、空/无效节点和空/不可达/过长路径明确失败并保留已有输出；不指定范围时允许空知识材料的概览。重复节点按首次出现去重。
 
-context 默认只含来源元数据；`--include-source` 每来源至多 3000 字符、总计 24000 字符，截断会标记。若要核对完整代码，由 Agent 读取来源文件或原始快照。simulate 只接受对应模型的范围内整数和 JSON boolean，未知参数拒绝，返回实际参数、指标、帧、结论和假设。
+context 的 scope 包含 mode（project/query/nodes/path）、selectedNodeIds、omittedNodeIds，以及选中节点子图的 matchedEdges、returnedEdges、omittedEdgeIds。顶层 matchedNodes 是裁剪前候选数，truncated 表示节点/关系省略。同名候选在裁剪前汇集到 scope.ambiguities（label、nodeIds）；只返回一个节点不代表唯一匹配，应先用 search 核对路径再用 --nodes 明确选择。diagnostics 提醒多候选、同名和省略；它们不代表语义完整性或运行轨迹。相关图解还会检查图内 projectNodeId，保持整图、步骤及其来源，图内其他项目链接可能位于本次节点范围之外。
+
+context 默认只含来源元数据；`--include-source` 按所选节点、范围内关系、相关知识点和图解各层的 sourceRefs 提取已保存的证据行段，文件后部的函数也能直接进入上下文。相交/相邻范围合并；无精确引用时才回退快照开头。`sources[].selection` 为 references 或 file-start，`requestedRanges` 为请求范围，`snippets` 给出真实 line/endLine、UTF-16 column/endColumn（1 起，结束列不含）、text 与局部 truncated；不会读取当前磁盘文件。兼容字段 excerpt 用 `\n…\n` 分隔不连续片段，不是连续源码。
+
+每来源至多 3000 字符、总计 24000 字符，包含 excerpt 的分隔符；不会拆开 emoji 代理对或 CRLF。来源级 truncated 表示请求范围未完整提供，omittedRanges 标明 missing-content（未保存正文）、outside-snapshot（超出已保存范围）或 budget（预算省略，可能只有该行的一部分）。顶层 truncated 仍仅表示节点/关系裁剪；未选择的文件其余内容不算正文截断。需要完整实现或核对当前版本时，由 Agent 按路径和真实行号补读，并用 verify-sources 核验新鲜度。
+
+simulate 只接受对应模型的范围内整数和 JSON boolean，未知参数拒绝，返回实际参数、指标、帧、结论和假设。
 
 plan 的 `--query` 与 `--nodes` 互斥；关键词匹配名称、摘要与职责层，`--question` 只提供任务描述，不自动检索语义。聚焦时分别追踪锚点的依赖与调用入口，不展开入口的无关依赖；多个匹配全部保留并提示消歧，无匹配直接失败。默认新手 8 步、熟练读者按职责层聚合为最多 6 步，`--limit 1–50` 调整上限。步骤附已有精确来源；返回的 `scope` 说明锚点、相关节点、歧义关系和因步骤预算省略的节点。`scope.truncated=true` 时继续补读，不能将计划称为完整语义分析或实际调用轨迹。
 
@@ -209,7 +215,26 @@ Agent 按[图解契约](../skills/ahatrace/references/visual-authoring.md) 创�
 
 finalize 依次检查契约、来源、几何、实际字形和配图引用，最后发布整个新目录。--repo-root 必须是原始扫描根目录：例如 scan ./src，核验时也指向 ./src。发现来源过期即停止并列出受影响对象；缺少 hash 的来源为 unverified。--png 额外保留 PNG 并用于指南配图。后台验收需要本机已有 Playwright Chromium，断网、禁用脚本，不打开阅读器或自动安装浏览器。guide 是无浏览器兼容路径，verification.json 中明确 browser=skipped。已有目录均不覆盖。
 
-check 核对收据与产物 SHA256，发现缺失或改动会失败。收据是本次机器检查记录，没有签名，也不证明内容语义或来源可信。仍需用 verify-sources 重新核验当前仓库。可选 --archify-root 使用完整本地 Archify 的四种专用编译器；图型与限制见[图解契约](../skills/ahatrace/references/visual-authoring.md)。HTML 阅读器继续使用内置渲染。
+同一份材料可以直接交付局部指南，无需手工重写 JSON：
+
+```bash
+npm run cli -- finalize examples/cache-project.ahatrace.json --concept singleflight \
+  --repo-root examples/cache-service -o .local/singleflight-guide
+npm run cli -- guide examples/cache-project.ahatrace.json --nodes file:cache.ts \
+  -o .local/cache-guide
+```
+
+guide/finalize 的 `--concept` 与 `--nodes` 按是否提供判定互斥，空值/空节点明确失败，不回退全量。显式范围默认 focused，至少保留一张相关图；不指定范围仍默认 project，要求三类图。显式 `--mode project` 可对局部包继续要求架构、流程、机制三类图。节点集合不保证组成有向路径。知识点附带前置讲解，图解保留完整对象、关系与步骤；必需 nodeIds/conceptIds 不全时省略该图，不截成半张图。整图未声明这些关联时，图内 projectNodeId 命中也可保留；范围外的可选项目链接会移除，来源证据仍保留。
+
+局部包另含 `scope.json`，其中 kind/conceptId/requestedNodeIds 记录请求，nodes/edges/concepts/diagrams/sources 的 includedIds/omittedIds 列出实际保留和省略，mode 记录图型检查要求；清单没有源码正文，随其余产物纳入 verification.json 指纹，check 可发现改动或缺失。指南注明局部边界。先校验整个输入，再核验实际保留的来源（包括图解与前置依赖）；范围外来源不读取、不宣称未变化。选中来源或图解证据过期仍停止发布；无相关图时须补图或调整范围，不能退回纯文字成品。默认仍移除源码正文，`--include-source` 才附带所选正文。
+
+check 核对收据与产物 SHA256，并检查图文引用与范围清单的一致性：每张图须有独立的 Markdown 图片引用，引用的 SVG/PNG 必须纳入收据；围栏代码块和 HTML 注释里的示例不算配图。删除 PNG 并移除其收据条目，仍会因指南断图失败。scope.json 的保留 ID 必须与交付 project.json 对应集合一致，不能重复或与省略 ID 相交，请求范围及 mode 也须有效；重算指纹不能掩盖这类矛盾。旧整项目包不要求 scope.json。
+
+当保留知识点的 `experiment` 显式关联 singleflight、retry 或 ttl 时，guide/finalize 自动附带 `experiments.json`，并在指南“机制验证”部分展示单变量 A/B 对照的参数、指标、结论与全部模型假设。固定对照为：singleflight 只改变 enabled（12 并发、120 ms）；retry 只改变 idempotent（3 次尝试、200 ms 超时、450 ms 响应延迟）；ttl 只改变 jitter（0→10，200 个 Key，seed=42）。同模型的多个知识点共用一组结果，局部包仅计算保留概念关联的模型；没有适配实验时跳过，不补造结果。
+
+报告保存每次运行的完整时间帧，可用指南列出的 simulate 命令独立复算。check 除文件指纹还使用当前安装模型重新计算，核对材料 ID/版本、概念绑定、参数、指标、帧、结论与假设，并检查指南中的受控结果区。版本不兼容或数字被改写时明确失败，不覆盖旧包；旧无实验报告的包保持可读取与复核。这些都是教学模型结果，未执行目标项目，不能当作项目测试、生产性能或分布式保证；CLI/浏览器回归与来源核验仍分别报告。需要其他参数时显式 simulate，不会把临时实验自动写入成品。
+
+收据是本次机器检查记录，没有签名，不证明内容语义或来源可信；仅凭局部包不能验证省略 ID 的原始归属。仍需用 verify-sources 重新核验当前仓库。可选 --archify-root 使用完整本地 Archify 的四种专用编译器；图型与限制见[图解契约](../skills/ahatrace/references/visual-authoring.md)。HTML 阅读器继续使用内置渲染。
 
 可选 steps 将讲解与图中对象、边和来源范围绑定；在 Markdown 中逐步展开，在 HTML 中双向定位。plan --audience newcomer 或 experienced --question "任务" 按入口和依赖提出不同阅读计划，当前是结构启发式，语义取舍仍由 Agent 核实。成品检查必须查看实际图片，确认字形边界、连线、标签与来源语义；JSON 通过不等于图清楚。
 

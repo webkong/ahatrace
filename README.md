@@ -76,6 +76,8 @@ From another project, use the absolute path to `skills/ahatrace/scripts/ahatrace
 
 The agent reads the relevant source before authoring diagram semantics and placement; scanning alone does not produce an architecture. See the [diagram contract](skills/ahatrace/references/visual-authoring.md). `finalize` verifies current sources, geometry, rendered text and image references, then publishes a new directory with `verification.json`. It uses an installed Playwright Chromium offline in the background; no HTML page needs to be opened. Source drift blocks publication; missing snapshot hashes are reported as unverified. It omits source bodies by default. For a focused topic, use `--mode focused`; `--png` adds previews using an already installed Playwright Chromium. `guide` remains a browser-free compatibility export and records skipped checks. Neither path needs a web server or HTML build. An explicit `--archify-root` enables four native Archify compilers; the optional HTML reader continues to use the built-in renderer. The legacy `markdown` command remains a text snapshot.
 
+To publish part of an existing material, add `--concept <id>` or `--nodes <id,id>` to `guide` or `finalize`. This selects a focused package with whole related diagrams and a fingerprinted `scope.json` listing included and omitted content. Only retained sources are verified; unselected sources remain unchecked. Missing related diagrams stop delivery. `--mode focused` alone changes the diagram requirement, without selecting content.
+
 ## Optional HTML reader
 
 ```bash

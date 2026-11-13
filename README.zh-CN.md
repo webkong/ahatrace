@@ -76,6 +76,8 @@ npm run cli -- check .local/project-guide
 
 `finalize` 统一核验来源、几何、实际字形与配图引用，附产物指纹收据，来源过期即停止。使用后台断网 Chromium 验收，不需要打开页面。`check` 复核产物有无改动。使用新目录，默认不附源码正文。单知识点可用 `--mode focused`；宿主不显示 SVG 时加 `--png`，需本机已有 Playwright Chromium。`guide` 保留无浏览器兼容路径，收据明确跳过的检查。两种方式均无需 HTML 构建。显式 `--archify-root` 可使用 Archify 四种原生编译器，HTML 阅读器继续使用内置渲染。原 `markdown` 命令继续提供兼容文字快照。
 
+已有材料可在 guide/finalize 中加 `--concept <id>` 或 `--nodes <id,id>`，直接生成局部图文包，默认 focused，附纳入指纹的 `scope.json` 保留/省略清单。只核验保留的来源，范围外仍未核验；缺少相关图解就停止。单独使用 `--mode focused` 只改变图型要求，不裁剪内容。完整参数见[使用文档](docs/USAGE.md#图解创作与导出)。
+
 ## 按需导出 HTML
 
 ```bash

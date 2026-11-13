@@ -15,7 +15,14 @@ import { z } from 'zod';
 import { diagramFilename, requireVisualGuide } from '../core/diagram-schema';
 import { renderDiagramSvg } from '../core/diagram-svg';
 import { renderMarkdown } from '../core/markdown';
-import { scopeProject } from '../core/delivery';
+import { scopeProject, describeScope, type ShareScope } from '../core/delivery';
+import { validateGuideReferences } from '../core/guide-references';
+import { validateScopeReport } from '../core/scope-report';
+import {
+  createExperimentReport,
+  validateExperimentReport,
+  validateExperimentGuide,
+} from '../core/experiment-report';
 import { validateProject, type Project } from '../core/project';
 import { verifySources, type SourceCheck } from './evidence';
 import { inspectSvgFiles } from './svg-check';
@@ -47,6 +54,7 @@ export class FinalizeError extends Error {
   }
 }
 export interface GuideOptions {
+  scope?: ShareScope;
   mode?: 'project' | 'focused';
   includeSource?: boolean;
   png?: boolean;
@@ -67,9 +75,23 @@ export async function writeGuide(
   let staging: string | undefined;
   let reserved = false;
   try {
-    const checked = validateProject(project);
-    requireVisualGuide(checked, options.mode);
+    const original = validateProject(project);
+    const scope = options.scope ?? { kind: 'project' as const };
+    const checked = scope.kind === 'project' ? original : scopeProject(original, scope, true);
+    const mode = options.mode ?? (scope.kind === 'project' ? 'project' : 'focused');
+    if (!['project', 'focused'].includes(mode)) throw new Error('mode 仅支持 project / focused');
+    requireVisualGuide(checked, mode);
     stages.push({ id: stage, status: 'passed', detail: '数据、来源引用、图型角色与几何契约通过' });
+    if (scope.kind !== 'project') {
+      checked.warnings.push(
+        '本次为局部图文包，未覆盖整个项目；保留和省略范围见 [scope.json](scope.json)，范围外来源未核验。',
+      );
+      stages.push({
+        id: 'scope',
+        status: 'passed',
+        detail: `已按${scope.kind === 'concept' ? '知识点' : '节点'}范围保留 ${checked.nodes.length} 个节点、${checked.diagrams.length} 张完整图解；覆盖清单附于 scope.json`,
+      });
+    }
     try {
       await lstat(target);
       throw new Error('图解包目标已存在，请选择新目录以保留已有材料');
@@ -77,6 +99,8 @@ export async function writeGuide(
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
     }
     stage = 'evidence';
+    if (options.renderCheck && checked.sources.length && !options.repoRoot)
+      throw new Error('finalize 需要 --repo-root 指定原始来源根目录；无来源概念材料可以省略');
     const sources: SourceCheck[] = options.repoRoot
       ? await verifySources(checked, options.repoRoot)
       : [];
@@ -122,6 +146,16 @@ export async function writeGuide(
         ? `${inspected.checks.reduce((n, c) => n + c.texts, 0)} 处实际文字检查画布/节点/连线标签边界通过；不等于人工视觉评审`
         : '兼容导出未运行实际字形检查；正式交付使用 finalize',
     });
+    stage = 'experiments';
+    const experiments = createExperimentReport(selected);
+    const hasExperiments = experiments.comparisons.length > 0;
+    stages.push({
+      id: stage,
+      status: hasExperiments ? 'passed' : 'skipped',
+      detail: hasExperiments
+        ? `${experiments.comparisons.length} 组单变量教学模型对照；未运行目标项目，假设随指南保留`
+        : '保留知识点没有关联内置实验；未补造模型结果',
+    });
     stage = 'references';
     const diagramFiles = Object.fromEntries(
       files.map((f) => [
@@ -129,25 +163,45 @@ export async function writeGuide(
         `diagrams/${options.png ? f.name.replace('.svg', '.png') : f.name}`,
       ]),
     );
-    const markdown = renderMarkdown(selected, diagramFiles);
-    for (const filename of Object.values(diagramFiles))
-      if (!markdown.includes(`](${filename})`)) throw new Error(`指南缺少图片引用：${filename}`);
-    stages.push({
-      id: stage,
-      status: 'passed',
-      detail: '每张图在指南中有配图、问题、结论和讲解；来源细节随材料保留',
-    });
+    const markdown = renderMarkdown(selected, diagramFiles, experiments);
+    const scopeReport =
+      scope.kind === 'project'
+        ? undefined
+        : validateScopeReport({ ...describeScope(original, selected, scope), mode }, selected);
     const material = JSON.stringify(selected, null, 2) + '\n';
     const outputs: { path: string; content: string | Buffer }[] = [
       { path: 'guide.md', content: markdown },
       { path: 'project.json', content: material },
+      ...(hasExperiments
+        ? [{ path: 'experiments.json', content: JSON.stringify(experiments, null, 2) + '\n' }]
+        : []),
       ...files.flatMap((f, i) => [
         { path: `diagrams/${f.name}`, content: f.svg },
         ...(inspected?.pngs
           ? [{ path: `diagrams/${f.name.replace('.svg', '.png')}`, content: inspected.pngs[i] }]
           : []),
       ]),
+      ...(scopeReport
+        ? [
+            {
+              path: 'scope.json',
+              content: JSON.stringify(scopeReport, null, 2) + '\n',
+            },
+          ]
+        : []),
     ];
+    validateGuideReferences(
+      selected,
+      markdown,
+      outputs.map((f) => f.path),
+    );
+    if (hasExperiments)
+      validateExperimentGuide(validateExperimentReport(experiments, selected), markdown);
+    stages.push({
+      id: stage,
+      status: 'passed',
+      detail: '每张图有独立配图引用且图片纳入收据；局部范围清单与交付材料一致，来源细节保留',
+    });
     const receipt: GuideReceipt = {
       schemaVersion: 1,
       producer: 'ahatrace',
@@ -199,7 +253,7 @@ export async function writeGuide(
   }
 }
 
-/** Detect later edits or missing files using the receipt bound to this exact material. */
+/** Check fingerprints and bundle consistency. The unsigned receipt is not a proof of authenticity. */
 export async function checkGuide(directory: string) {
   const root = await realpath(directory);
   const receipt = receiptSchema.parse(
@@ -209,7 +263,11 @@ export async function checkGuide(directory: string) {
   for (const file of receipt.artifacts) {
     if (unique.has(file.path)) throw new Error('交付收据包含重复路径');
     unique.add(file.path);
-    if (!/^(?:guide\.md|project\.json|diagrams\/[a-z0-9-]+\.(?:svg|png))$/.test(file.path))
+    if (
+      !/^(?:guide\.md|project\.json|scope\.json|experiments\.json|diagrams\/[a-z0-9-]+\.(?:svg|png))$/.test(
+        file.path,
+      )
+    )
       throw new Error('交付收据包含非法路径');
     const resolved = await realpath(path.join(root, file.path));
     const relative = path.relative(root, resolved);
@@ -225,9 +283,24 @@ export async function checkGuide(directory: string) {
   const required = [
     'guide.md',
     'project.json',
+    ...(receipt.stages.some((s) => s.id === 'scope') ? ['scope.json'] : []),
+    ...(receipt.stages.some((s) => s.id === 'experiments' && s.status === 'passed')
+      ? ['experiments.json']
+      : []),
     ...project.diagrams.map((d, i) => `diagrams/${diagramFilename(d, i)}`),
   ];
   if (required.some((f) => !unique.has(f))) throw new Error('交付收据缺少必要文件');
+  const markdown = await readFile(path.join(root, 'guide.md'), 'utf8');
+  validateGuideReferences(project, markdown, unique);
+  if (unique.has('scope.json'))
+    validateScopeReport(JSON.parse(await readFile(path.join(root, 'scope.json'), 'utf8')), project);
+  if (unique.has('experiments.json')) {
+    const report = validateExperimentReport(
+      JSON.parse(await readFile(path.join(root, 'experiments.json'), 'utf8')),
+      project,
+    );
+    validateExperimentGuide(report, markdown);
+  }
   return {
     ok: true,
     files: receipt.artifacts.length,

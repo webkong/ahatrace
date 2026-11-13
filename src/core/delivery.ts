@@ -38,7 +38,9 @@ export function scopeProject(project: Project, scope: ShareScope, includeSource 
     // Keep only complete illustrations. Partial diagrams can misrepresent a flow.
     p.diagrams = (p.diagrams ?? []).filter(
       (d) =>
-        (d.nodeIds.length > 0 || d.conceptIds.length > 0) &&
+        (d.nodeIds.length > 0 ||
+          d.conceptIds.length > 0 ||
+          d.nodes.some((n) => n.projectNodeId && nodeIds.has(n.projectNodeId))) &&
         d.nodeIds.every((id) => nodeIds.has(id)) &&
         d.conceptIds.every((id) => conceptIds.has(id)),
     );
@@ -73,6 +75,29 @@ export function scopeProject(project: Project, scope: ShareScope, includeSource 
   if (!includeSource)
     p.warnings = [...p.warnings, '分享者未嵌入源文件正文；来源路径和 hash 仍可用于对照。'];
   return validateProject(p);
+}
+
+/** Metadata-only coverage of an actual projection, never a claim about unselected content. */
+export function describeScope(project: Project, selected: Project, scope: ShareScope) {
+  const coverage = (all: { id: string }[], included: { id: string }[]) => {
+    const ids = new Set(included.map((item) => item.id));
+    return {
+      includedIds: included.map((item) => item.id),
+      omittedIds: all.filter((item) => !ids.has(item.id)).map((item) => item.id),
+    };
+  };
+  return {
+    schemaVersion: 1 as const,
+    kind: scope.kind,
+    ...(scope.kind === 'concept' ? { conceptId: scope.id } : {}),
+    ...(scope.kind === 'path' ? { requestedNodeIds: [...new Set(scope.nodeIds)] } : {}),
+    nodes: coverage(project.nodes, selected.nodes),
+    edges: coverage(project.edges, selected.edges),
+    concepts: coverage(project.concepts, selected.concepts),
+    diagrams: coverage(project.diagrams, selected.diagrams),
+    sources: coverage(project.sources, selected.sources),
+    note: '范围外内容未核验；图解完整保留，范围外可选项目链接已移除，不能据此推断运行影响或完整语义。',
+  };
 }
 export function embedProject(template: string, project: Project): string {
   // 数据容器是 body 的最后一个元素；打包脚本自身也可能含有相同的标签字符串。

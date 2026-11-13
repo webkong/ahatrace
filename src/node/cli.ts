@@ -35,23 +35,28 @@ const help = `AhaTrace（知因）— Skill 主入口，HTML 按需导出
       --limit <1–50>              结果上限，默认 12；不自动选择符号
       --include-source            同时检索已存正文并返回真实行列命中片段
   context <project.json>            输出 Agent 可读 JSON 上下文
-      --query "cache"              按名称、职责和层搜索
+      --query "cache"              按名称、职责和层搜索，空白或无匹配失败
       --nodes <id,id>              指定节点；与 query、from/to 互斥
       --from <id> --to <id>        提取有向路径
       --limit <1–50>              节点上限，默认 12
-      --include-source            附带每来源至多 3000 字、合计 24000 字
+                                  scope 列出省略节点/关系和裁剪前同名候选
+      --include-source            按证据行号取快照片段，附真实行列和省略原因
+                                  每来源至多 3000 字符、合计 24000 字符
   lesson <project.json> --draft lesson.json -o learned.json
       --replace                   明确更新已有同 ID 知识点
   diagram <project.json> --draft diagrams.json -o visual.json
       --replace                   明确更新已有同 ID 图解
   guide <project.json> -o <新目录>   输出 guide.md、已渲染 SVG 与 project.json
-      --mode focused              局部流程/知识点；默认 project 检查架构、流程、机制图
+                                  关联内置模型时附 experiments.json 与单变量对照
+      --concept <id> | --nodes <id,id> 只交付指定知识点/节点，附带指纹覆盖的 scope.json
+      --mode focused              局部范围默认 focused；整项目默认 project，要求三类图
       --include-source            将源码正文附带在图解包（默认不含）
       --png                       附 PNG 并用于文档配图（需要本机已有 Playwright Chromium）
   finalize <project.json> -o <新目录> --repo-root <源码根目录>
                                   统一来源/实际字形/图文验收并附 verification.json
+                                  同样支持 concept/nodes；仅核验交付范围保留的来源
       --archify-root <安装目录>     显式采用 Archify 专用编译器生成 SVG；不自动安装
-  check <图文包目录>               核对文件和交付收据的指纹
+  check <图文包目录>               核对指纹、图文/范围一致性，复算已附教学模型报告
   verify-sources <project.json> --repo-root <源码根目录>
                                   来源新鲜度与受影响对象；不执行项目
   impact <project.json> --repo-root <源码根目录>
@@ -79,6 +84,21 @@ impact、search、context、markdown、simulate 默认写 stdout，也可用 -o 
 配置：AHATRACE_API_KEY、AHATRACE_BASE_URL、AHATRACE_MODEL；仅 explain --ai
 会主动发起模型请求。Skill 所读内容进入当前 Agent 的上下文。
 `;
+
+function shareScope(concept: string | undefined, nodes: string | undefined): ShareScope {
+  if (concept !== undefined && nodes !== undefined)
+    throw new Error('--concept 和 --nodes 不能同时使用');
+  if (concept !== undefined) {
+    if (!concept.trim()) throw new Error('--concept 不能为空');
+    return { kind: 'concept', id: concept };
+  }
+  if (nodes !== undefined) {
+    const nodeIds = [...new Set(nodes.split(','))];
+    if (nodeIds.some((id) => !id.trim())) throw new Error('--nodes 不能包含空节点');
+    return { kind: 'path', nodeIds };
+  }
+  return { kind: 'project' };
+}
 
 async function main() {
   const { values, positionals } = parseArgs({
@@ -124,8 +144,17 @@ async function main() {
     search: ['output', 'query', 'limit', 'include-source'],
     lesson: ['output', 'draft', 'replace'],
     diagram: ['output', 'draft', 'replace'],
-    guide: ['output', 'mode', 'include-source', 'png'],
-    finalize: ['output', 'mode', 'include-source', 'png', 'repo-root', 'archify-root'],
+    guide: ['output', 'mode', 'include-source', 'png', 'concept', 'nodes'],
+    finalize: [
+      'output',
+      'mode',
+      'include-source',
+      'png',
+      'repo-root',
+      'archify-root',
+      'concept',
+      'nodes',
+    ],
     check: [],
     'verify-sources': ['output', 'repo-root'],
     impact: ['output', 'repo-root', 'include-callers', 'include-diff', 'limit'],
@@ -265,11 +294,10 @@ async function main() {
     return;
   }
   if (command === 'guide' || command === 'finalize') {
-    if (command === 'finalize' && project.sources.length && !values['repo-root'])
-      throw new Error('finalize 需要 --repo-root 指定原始来源根目录；无来源概念材料可以省略');
-    if (values.mode && !['project', 'focused'].includes(values.mode))
+    if (values.mode !== undefined && !['project', 'focused'].includes(values.mode))
       throw new Error('--mode 仅支持 project / focused');
     const result = await writeGuide(project, values.output!, {
+      scope: shareScope(values.concept, values.nodes),
       mode: values.mode as 'project' | 'focused' | undefined,
       includeSource: values['include-source'],
       png: values.png,
@@ -288,12 +316,7 @@ async function main() {
     return;
   }
   if (command === 'export' || command === 'markdown') {
-    if (values.concept && values.nodes) throw new Error('--concept 和 --nodes 不能同时使用');
-    const scope: ShareScope = values.concept
-      ? { kind: 'concept', id: values.concept }
-      : values.nodes
-        ? { kind: 'path', nodeIds: values.nodes.split(',') }
-        : { kind: 'project' };
+    const scope = shareScope(values.concept, values.nodes);
     const selected = scopeProject(project, scope, values['include-source']);
     if (command === 'markdown') {
       await emit(renderMarkdown(selected), true);

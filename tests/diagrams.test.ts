@@ -132,6 +132,7 @@ describe('图文包交付', () => {
       expect(material.sources.every((s) => !s.content)).toBe(true);
       expect((await readdir(out)).sort()).toEqual([
         'diagrams',
+        'experiments.json',
         'guide.md',
         'project.json',
         'verification.json',

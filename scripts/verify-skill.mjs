@@ -16,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
+import { createHash } from 'node:crypto';
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -261,6 +262,24 @@ try {
   );
   assert.equal(ambiguousSearch.totalMatches, 2);
   assert.equal(ambiguousSearch.ambiguities[0].nodeIds.length, 2);
+  const clippedContext = JSON.parse(
+    await cli(['context', '.ahatrace/ambiguous.json', '--query', 'load', '--limit', '1']),
+  );
+  assert.equal(clippedContext.nodes.length, 1);
+  assert.equal(clippedContext.scope.ambiguities[0].nodeIds.length, 2);
+  assert.ok(clippedContext.scope.omittedNodeIds.includes('symbol:server/second.ts:load'));
+  const duplicateContext = JSON.parse(
+    await cli([
+      'context',
+      '.ahatrace/ambiguous.json',
+      '--nodes',
+      'symbol:server/second.ts:load,symbol:server/second.ts:load',
+      '--limit',
+      '1',
+    ]),
+  );
+  assert.equal(duplicateContext.matchedNodes, 1);
+  assert.equal(duplicateContext.truncated, false);
   const disambiguated = JSON.parse(
     await cli(['search', '.ahatrace/ambiguous.json', '--query', 'load server/second.ts']),
   );
@@ -286,12 +305,64 @@ try {
     1,
   );
   assert.equal(await readFile(output('selected.json'), 'utf8'), selectedGuard);
+  for (const options of [
+    ['--query', ''],
+    ['--query', ' \t'],
+    ['--query', 'not-a-real-name'],
+    ['--query', '', '--nodes', pickedId],
+  ]) {
+    await cli(
+      ['context', '.ahatrace/ambiguous.json', ...options, '-o', '.ahatrace/selected.json'],
+      1,
+    );
+    assert.equal(await readFile(output('selected.json'), 'utf8'), selectedGuard);
+  }
+  checks.push(
+    'installed Skill reports context ambiguity before clipping, deduplicates explicit nodes and rejects invalid scopes without overwriting',
+  );
   checks.push(
     'installed Skill searches metadata and excerpt bodies, reports same-name candidates before clipping and passes an explicitly disambiguated node to context/plan without network',
   );
   const overview = JSON.parse(await cli(['context', '.ahatrace/project.json']));
   assert.ok(overview.nodes.length > 0);
   assert.ok(overview.sources.every((source) => !('content' in source) && !('excerpt' in source)));
+  await mkdir(path.join(target, 'late-entry'));
+  await writeFile(
+    path.join(target, 'late-entry/main.ts'),
+    `${'// unrelated file header padding padding\n'.repeat(180)}export function lateEntry() {\n  return 'SAVED-LATE-IMPLEMENTATION';\n}\n`,
+  );
+  await cli(['scan', 'late-entry', '-o', '.ahatrace/late-entry.json']);
+  await writeFile(path.join(target, 'late-entry/main.ts'), '// MUTATED-CURRENT-FILE\n');
+  const lateContext = JSON.parse(
+    await cli([
+      'context',
+      '.ahatrace/late-entry.json',
+      '--nodes',
+      'symbol:main.ts:lateEntry',
+      '--include-source',
+    ]),
+  );
+  assert.equal(lateContext.sources[0].snippets[0].line, 181);
+  assert.equal(lateContext.sources[0].snippets[0].endLine, 183);
+  assert.ok(lateContext.sources[0].excerpt.includes('SAVED-LATE-IMPLEMENTATION'));
+  assert.ok(!lateContext.sources[0].excerpt.includes('unrelated file header'));
+  assert.ok(!lateContext.sources[0].excerpt.includes('MUTATED-CURRENT-FILE'));
+  const selectedContext = JSON.parse(
+    await cli([
+      'context',
+      '.ahatrace/selected.json',
+      '--nodes',
+      'file:server/service.ts',
+      '--include-source',
+    ]),
+  );
+  assert.deepEqual(
+    selectedContext.sources.map((s) => s.snippets.map((r) => [r.line, r.endLine])),
+    [[[2, 3]], [[7, 7]]],
+  );
+  checks.push(
+    'installed Skill returns late function evidence and selected excerpt coordinates from saved bodies without network or live source reads',
+  );
   const context = JSON.parse(
     await cli(['context', '.ahatrace/project.json', '--query', 'cache', '--include-source']),
   );
@@ -400,6 +471,25 @@ try {
   assert.equal(currentImpact.state, 'current-sources');
   assert.equal(currentImpact.summary.totalItems, 0);
   const visualGuard = await readFile(output('visual.json'), 'utf8');
+  const linkedProject = JSON.parse(visualGuard);
+  const linkedDiagram = linkedProject.diagrams[0];
+  linkedDiagram.nodeIds = [];
+  linkedDiagram.conceptIds = [];
+  linkedDiagram.nodes.forEach((n, i) => {
+    n.projectNodeId = i === 0 ? 'file:cache.ts' : undefined;
+  });
+  linkedProject.diagrams = [linkedDiagram];
+  await writeFile(output('object-linked.json'), JSON.stringify(linkedProject));
+  const linkedContext = JSON.parse(
+    await cli(['context', '.ahatrace/object-linked.json', '--nodes', 'file:cache.ts']),
+  );
+  assert.equal(linkedContext.diagrams.length, 1);
+  assert.deepEqual(linkedContext.diagrams[0].steps, linkedDiagram.steps);
+  for (const sourceId of linkedDiagram.sourceIds)
+    assert.ok(linkedContext.sources.some((s) => s.id === sourceId));
+  checks.push(
+    'installed Skill includes a whole diagram and its evidence when only a diagram object links the selected project node',
+  );
   const cacheFile = path.join(target, 'src/cache.ts');
   const savedCache = await readFile(cacheFile, 'utf8');
   try {
@@ -491,6 +581,95 @@ try {
   checks.push(
     'scan, scoped context, host-authored lesson and diagrams produce a visual Markdown package with three actual SVG illustrations, without HTML, browser or model configuration; existing package is preserved',
   );
+  await cli([
+    'guide',
+    '.ahatrace/visual.json',
+    '--concept',
+    draft.id,
+    '-o',
+    '.ahatrace/focused-package',
+  ]);
+  const focusedPackage = await json('focused-package/project.json');
+  const focusedScope = await json('focused-package/scope.json');
+  assert.equal(focusedPackage.diagrams.length, 2);
+  assert.equal(focusedScope.mode, 'focused');
+  assert.ok(focusedPackage.sources.every((s) => !s.content));
+  assert.equal(JSON.parse(await cli(['check', '.ahatrace/focused-package'])).ok, true);
+  const focusedReceiptText = await readFile(output('focused-package/verification.json'), 'utf8');
+  const focusedScopeText = await readFile(output('focused-package/scope.json'), 'utf8');
+  const focusedGuideText = await readFile(output('focused-package/guide.md'), 'utf8');
+  for (const [file, content] of [
+    [
+      'scope.json',
+      JSON.stringify({ ...focusedScope, diagrams: { ...focusedScope.diagrams, includedIds: [] } }),
+    ],
+    ['guide.md', focusedGuideText.replace(/^!\[.*\]\(.*\)$/gm, '')],
+  ]) {
+    const receipt = JSON.parse(focusedReceiptText);
+    receipt.artifacts.find((a) => a.path === file).sha256 = createHash('sha256')
+      .update(content)
+      .digest('hex');
+    await writeFile(output(`focused-package/${file}`), content);
+    await writeFile(output('focused-package/verification.json'), JSON.stringify(receipt));
+    await cli(['check', '.ahatrace/focused-package'], 1);
+    await writeFile(
+      output(`focused-package/${file}`),
+      file === 'guide.md' ? focusedGuideText : focusedScopeText,
+    );
+    await writeFile(output('focused-package/verification.json'), focusedReceiptText);
+  }
+  checks.push(
+    'installed Skill rejects rehashed coverage contradictions and missing Markdown illustrations',
+  );
+  const experimentText = await readFile(output('focused-package/experiments.json'), 'utf8');
+  const experiments = JSON.parse(experimentText);
+  assert.equal(experiments.comparisons.length, 1);
+  const comparison = experiments.comparisons[0];
+  assert.deepEqual(comparison.conceptIds, [draft.id]);
+  for (const result of [comparison.baseline, comparison.comparison]) {
+    assert.deepEqual(
+      JSON.parse(
+        await cli(['simulate', comparison.kind, '--params', JSON.stringify(result.parameters)]),
+      ),
+      result,
+    );
+    for (const assumption of result.assumptions) assert.ok(focusedGuideText.includes(assumption));
+  }
+  const corruptedExperiment = experimentText.replace('"value": "12"', '"value": "999"');
+  const experimentReceipt = JSON.parse(focusedReceiptText);
+  experimentReceipt.artifacts.find((a) => a.path === 'experiments.json').sha256 = createHash(
+    'sha256',
+  )
+    .update(corruptedExperiment)
+    .digest('hex');
+  await writeFile(output('focused-package/experiments.json'), corruptedExperiment);
+  await writeFile(output('focused-package/verification.json'), JSON.stringify(experimentReceipt));
+  await cli(['check', '.ahatrace/focused-package'], 1);
+  await writeFile(output('focused-package/experiments.json'), experimentText);
+  await writeFile(output('focused-package/verification.json'), focusedReceiptText);
+  checks.push(
+    'installed Skill delivers scoped A/B experiments with assumptions, reproduces both runs offline and rejects rehashed false metrics',
+  );
+  await cli([
+    'guide',
+    '.ahatrace/object-linked.json',
+    '--nodes',
+    'file:cache.ts',
+    '-o',
+    '.ahatrace/object-package',
+  ]);
+  const objectPackage = await json('object-package/project.json');
+  assert.equal(objectPackage.diagrams.length, 1);
+  assert.deepEqual(objectPackage.diagrams[0].steps, linkedDiagram.steps);
+  assert.ok(
+    objectPackage.diagrams[0].nodes.every(
+      (n) => !n.projectNodeId || n.projectNodeId === 'file:cache.ts',
+    ),
+  );
+  assert.equal(JSON.parse(await cli(['check', '.ahatrace/object-package'])).ok, true);
+  checks.push(
+    'installed Skill exports scoped concept guides and whole object-linked figures with hashed scope lists, without HTML or a browser',
+  );
   const sourceChecks = JSON.parse(
     await cli(['verify-sources', '.ahatrace/visual.json', '--repo-root', 'src']),
   );
@@ -526,12 +705,52 @@ try {
     const receipt = await json('finalized/verification.json');
     assert.ok(receipt.stages.every((s) => s.status === 'passed'));
     assert.equal(JSON.parse(await cli(['check', '.ahatrace/finalized'])).ok, true);
+    const ttlFile = path.join(target, 'src/ttl.ts');
+    const savedTtl = await readFile(ttlFile, 'utf8');
+    try {
+      await writeFile(ttlFile, '// unrelated controlled drift\n');
+      await cli([
+        'finalize',
+        '.ahatrace/visual.json',
+        '--concept',
+        draft.id,
+        '--repo-root',
+        'src',
+        '-o',
+        '.ahatrace/scoped-finalized',
+      ]);
+      const scopedReceipt = await json('scoped-finalized/verification.json');
+      assert.ok(scopedReceipt.stages.every((s) => s.status === 'passed'));
+      assert.ok(scopedReceipt.sources.every((s) => s.path !== 'ttl.ts' && s.status === 'current'));
+      assert.equal(JSON.parse(await cli(['check', '.ahatrace/scoped-finalized'])).ok, true);
+      await cli(
+        ['finalize', '.ahatrace/visual.json', '--repo-root', 'src', '-o', '.ahatrace/full-drift'],
+        1,
+      );
+      await assert.rejects(access(output('full-drift')));
+    } finally {
+      await writeFile(ttlFile, savedTtl);
+    }
     await writeFile(path.join(target, 'src/cache.ts'), '// changed after analysis\n');
     await cli(
       ['finalize', '.ahatrace/visual.json', '--repo-root', 'src', '-o', '.ahatrace/stale'],
       1,
     );
     await assert.rejects(access(output('stale')));
+    await cli(
+      [
+        'finalize',
+        '.ahatrace/visual.json',
+        '--concept',
+        draft.id,
+        '--repo-root',
+        'src',
+        '-o',
+        '.ahatrace/scoped-stale',
+      ],
+      1,
+    );
+    await assert.rejects(access(output('scoped-stale')));
     await cp(path.join(root, 'examples/cache-service/cache.ts'), path.join(target, 'src/cache.ts'));
     checks.push(
       'strict finalize runs installed Chromium offline, binds all files to a receipt, and rejects source drift',

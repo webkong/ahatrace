@@ -54,7 +54,9 @@ export function simulateSingleflight(input: {
       },
       {
         time: duration + 1,
-        label: '这一批请求共享结果；后续请求命中缓存',
+        label: input.enabled
+          ? '这一批请求共享结果；后续请求命中缓存'
+          : '这一批请求分别完成回源；后续请求命中缓存',
         database: reads,
         waiting: 0,
         completed: n,
