@@ -1,14 +1,4 @@
-import {
-  lstat,
-  mkdir,
-  mkdtemp,
-  rename,
-  rm,
-  rmdir,
-  writeFile,
-  readFile,
-  realpath,
-} from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, rm, writeFile, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -30,6 +20,7 @@ import { validateProject, type Project } from '../core/project';
 import { verifySources, type SourceCheck } from './evidence';
 import { inspectSvgFiles } from './svg-check';
 import { renderWithArchify } from './archify';
+import { publishNewDirectory } from './directory-publish';
 
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 const stageSchema = z.object({
@@ -77,7 +68,6 @@ export async function writeGuide(
     stages: GuideReceipt['stages'] = [];
   let stage = 'contract';
   let staging: string | undefined;
-  let reserved = false;
   try {
     const original = validateProject(project);
     const scope = options.scope ?? { kind: 'project' as const };
@@ -244,17 +234,9 @@ export async function writeGuide(
       if (latest.some((s) => s.status === 'stale'))
         throw new Error('验收期间来源发生变化，已停止发布，请重新分析');
     }
-    // Exclusively reserve the final name, so a directory created during rendering is preserved.
-    try {
-      await mkdir(target);
-      reserved = true;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'EEXIST')
-        throw new Error('图解包目标已存在，请选择新目录');
-      throw e;
-    }
-    await rename(staging, target);
-    reserved = false;
+    await publishNewDirectory(staging, target, {
+      existsMessage: '图解包目标已存在，请选择新目录',
+    });
     staging = undefined;
     return {
       directory: target,
@@ -263,8 +245,7 @@ export async function writeGuide(
       receipt,
     };
   } catch (error) {
-    if (staging) await rm(staging, { recursive: true, force: true });
-    if (reserved) await rmdir(target).catch(() => {}); // Never remove files another writer may have added.
+    if (staging) await rm(staging, { recursive: true, force: true }).catch(() => {});
     throw new FinalizeError(stage, error instanceof Error ? error.message : String(error));
   }
 }

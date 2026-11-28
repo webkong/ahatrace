@@ -1,9 +1,10 @@
-import { readFile, writeFile, mkdir, mkdtemp, rename, rm, rmdir, realpath } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, mkdtemp, rm, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { validateProject, parseProjectJSON } from '../core/project';
 import { createReviewTemplate, validateReview } from '../core/review';
 import { checkGuide, receiptSchema } from './guide';
+import { publishNewDirectory } from './directory-publish';
 
 async function readBundle(directory: string) {
   await checkGuide(directory);
@@ -63,21 +64,15 @@ export async function reviewGuide(directory: string, draft: unknown, destination
   const target = path.resolve(destination);
   await mkdir(path.dirname(target), { recursive: true });
   const staging = await mkdtemp(path.join(path.dirname(target), '.ahatrace-review-'));
-  let reserved = false;
   try {
     await mkdir(path.join(staging, 'diagrams'));
     for (const f of outputs) await writeFile(path.join(staging, f.path), f.content, { flag: 'wx' });
     await checkGuide(staging);
-    await mkdir(target).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'EEXIST') throw new Error('复核包目标已存在，请选择新目录以保留已有材料');
-      throw error;
+    await publishNewDirectory(staging, target, {
+      existsMessage: '复核包目标已存在，请选择新目录以保留已有材料',
     });
-    reserved = true;
-    await rename(staging, target);
-    reserved = false;
     return { directory: target, reviewer: review.reviewer, visualReview: 'passed' };
   } finally {
-    await rm(staging, { recursive: true, force: true });
-    if (reserved) await rmdir(target).catch(() => {});
+    await rm(staging, { recursive: true, force: true }).catch(() => {});
   }
 }

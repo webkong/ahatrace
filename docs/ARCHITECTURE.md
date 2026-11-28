@@ -116,6 +116,8 @@ ScanOptions.sources（CLI 可重复 --source）在统一根目录内选择文件
 
 `core/guide-references.ts` 拥有图片标题转义与受控 Markdown 的独立配图引用校验，跳过围栏代码块和 HTML 注释；每张图须有 SVG 或 PNG 引用，实际引用文件须在收据中，不能仅凭另一个格式的文件存在通过。`core/scope-report.ts` 拥有范围清单的结构、唯一性、集合一致性与请求/图型模式校验。Node 的生成和 check 复用这些纯规则；check 在核对文件指纹后继续检查图文和范围一致性。原始完整材料未打包时，省略 ID 的原始归属无法仅凭局部包验证，重写未签名收据也不形成可信证明。
 
+`node/directory-publish.ts` 统一图文包与复核包的目标目录所有权。独占创建目标可阻止覆盖；POSIX 使用暂存目录重命名，Windows 使用独占文件写入并最后保存 `verification.json` 作为完成标记，避免对已预留目录执行不兼容的替换。Windows 发布期间目录可能已可见，只有最终收据完成后才构成可复核成品；失败只清理本次创建的文件和空目录，保留外部新增内容。
+
 node/archify.ts 是显式本地编译器适配，支持 architecture/workflow/sequence/lifecycle 的原生校验和构图，提取受控独立 SVG 后仍走字形检查。comparison 拒绝，自调用仅在可保真时映射为入站消息后的内部动作注释。不会默认安装依赖或启动额外模型。HTML 继续用内置渲染器，不声称与 Archify 像素一致。
 
 ## 6. 实验模型

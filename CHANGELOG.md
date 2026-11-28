@@ -8,6 +8,7 @@ No changes recorded yet.
 
 Initial public source preparation for AhaTrace（知因）:
 
+- Cross-platform guide and review publication preserves existing outputs; Windows bundles receive their completion receipt only after all artifacts have been saved.
 - Material types for code, documents and knowledge, with consistent labels across Markdown, SVG and HTML; the HTML reader retains authored tours, mechanism claims, counterexamples and practical tasks.
 - Optional, fingerprint-bound semantic and visual review records with per-diagram evidence and reviewer identity type; Agent self-review remains distinct from human or independent review.
 - `doctor` reports core runtime, HTML template, browser and optional engine readiness separately; readiness does not certify rendering or learning quality.
