@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Project } from './project';
 import { sourceRefs, diagramSourceRefs } from './evidence';
+import { materialPresentation } from './presentation';
 
 const reference = z.string().min(1).max(240);
 const point = z.tuple([z.number().finite().min(0).max(1800), z.number().finite().min(0).max(2400)]);
@@ -93,8 +94,8 @@ export const diagramSchema = z
   .strict();
 
 export type Diagram = z.infer<typeof diagramSchema>;
-export const evidenceLabels = { extracted: '源码提取', inferred: '源码推断', observed: '运行观测' };
-export const roleLabels = { architecture: '架构全景', flow: '核心流程', mechanism: '机制图解' };
+export const evidenceLabels = materialPresentation('code').evidence;
+export const roleLabels = materialPresentation('code').roles;
 
 export function validateDiagrams(project: Project) {
   for (const diagram of project.diagrams) {

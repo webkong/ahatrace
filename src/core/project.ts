@@ -101,6 +101,7 @@ export const projectSchema = z.object({
   revision: z.string().max(200),
   createdAt: z.string().datetime(),
   sourceKind: z.enum(['sample', 'repository', 'graphify', 'understand-anything', 'authored']),
+  materialType: z.enum(['code', 'document', 'knowledge']).optional(),
   sources: z.array(sourceSchema).max(500),
   nodes: z
     .array(

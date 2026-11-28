@@ -43,3 +43,9 @@ lesson 的可选 mechanism 包含：problem；claims（id/statement/basis/source
 - `score <材料> --draft <单条记录> --evidence-root <产物根目录>` 核验指纹并复算；`evaluate ... --draft <原始记录数组>` 输出逐人配对的正确率、耗时差与迁移表现。不能用已计算分数替代原始记录。
 - 不代填真人答案、时间或评分。产物 hash 只证明当前字节，语义评分由记录者负责；工具不执行产物。缺阶段、错指纹、漏题或重复记录须处理后再交付。
 - 没有真人数据时保持零真人与 learningEffect=unverified。机器/夹具验收只证明功能链路；前后测重复作答和无随机对照限制必须随报告说明，不将分数差称为因果收益。
+
+## 成品语义与视觉复核
+
+先对已生成包执行 review-template，核对每张 SVG/PNG、指南和原始来源，再填表。reviewer 包含实际 id 与 actor=agent/human；reviewedAt 为实际 ISO UTC 时间，limitation 写明自查、静态范围、未验证运行行为等边界。每张图 checks 的 mainPath/exceptions/sources/readability 各有 result 与 evidence，写具体结论、行号或实际图中对象，不能只写“通过”。只有 exceptions/sources 可在理由充分时填 not-applicable；主链路与可读性必须实际检查。任一 failed 应先修正材料再生成新表。
+
+模板保存本次 materialHash 和 artifacts，不能移用其他版本。review <包目录> --draft <表.json> -o <新目录> 生成包含 review.json 的新包，保留原包；check 会复核指纹、逐图覆盖和状态一致性。Agent 复核通过不等于真人、独立专家或学习效果验证，未签名记录不证明复核者身份。

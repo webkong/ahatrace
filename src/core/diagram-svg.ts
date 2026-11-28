@@ -1,4 +1,5 @@
-import { evidenceLabels, roleLabels, type Diagram } from './diagram-schema';
+import { type Diagram } from './diagram-schema';
+import { diagramPresentation, type MaterialType } from './presentation';
 import { layoutDiagram } from './diagram-layout';
 export { layoutDiagram, type DiagramBox } from './diagram-layout';
 export { wrapDiagramText } from './diagram-text';
@@ -59,6 +60,7 @@ const icons: Record<Diagram['nodes'][number]['type'], string> = {
 export function renderDiagramSvg(
   diagram: Diagram,
   focus?: { nodeIds: string[]; edgeIndices?: number[] },
+  type: MaterialType = 'code',
 ): string {
   const l = layoutDiagram(diagram),
     prefix = `a-${diagram.id}`;
@@ -83,15 +85,7 @@ export function renderDiagramSvg(
     ),
     '</defs>',
     `<g font-family="${font}"><rect width="100%" height="100%" rx="12" fill="${canvas}"/>`,
-    text(
-      [`AHATRACE    /    ${roleLabels[diagram.role]}    /    ${evidenceLabels[diagram.evidence]}`],
-      36,
-      28,
-      10,
-      muted,
-      15,
-      600,
-    ),
+    text([`AHATRACE    /    ${diagramPresentation(diagram, type)}`], 36, 28, 10, muted, 15, 600),
     text(l.title, 36, 62, 23, ink, 30, 650),
     `<path d="M36 84H${l.width - 36}" stroke="${rule}"/>`,
   ];

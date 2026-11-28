@@ -8,6 +8,8 @@ AhaTrace 是一个理解本地项目与技术知识点的 Agent Skill。在你�
 
 ![图文指南的实际架构配图](docs/screenshots/diagram-guide.png)
 
+按需 HTML 同步保留语义导览、机制与实际任务；材料标签区分代码、文档和知识主题。完成实际逐图检查后可用 `review-template` / `review` 生成绑定成品指纹的复核版，Agent 自查与真人复核分别标识。`doctor` 分项诊断核心、HTML、浏览器及可选引擎，详见[使用指南](docs/USAGE.md)。
+
 ## 快速开始
 
 需要 **Node.js 22.12+** 和 npm。下载或克隆本仓库到一个长期保留的目录，在该目录执行：
@@ -17,14 +19,21 @@ npm ci
 npm run skill:install
 ```
 
-已有轻量发行包时，可直接安装，核心流程不需要源码、tsx、Vite 或完整开发依赖：
+已有轻量发行资产时，核心流程不需要源码、tsx、Vite 或完整开发依赖。将安装包、`SHA256SUMS`、`release-manifest.json` 和 `RELEASE_NOTES.md` 放在当前目录，在 macOS 或 Linux 校验：
 
 ```bash
-npm install --prefix ~/.local/share/ahatrace /路径/ahatrace-1.0.0.tgz
-node ~/.local/share/ahatrace/node_modules/ahatrace/bin/ahatrace.mjs install-skill
+shasum -a 256 -c SHA256SUMS
 ```
 
-发行包自带编译 CLI、完整 Skill 和离线 HTML 模板。维护者用 `npm run release:pack` 制作本地安装包；本项目尚未据此宣称已发布到 npm 或 GitHub。实际字形/PNG 验收是可选浏览器组件，安装方法见[使用指南](docs/USAGE.md)。
+确认每个文件均显示 `OK` 后安装：
+
+```bash
+npm install --prefix ~/.local/share/ahatrace --omit=optional --ignore-scripts --no-audit --no-fund "$PWD/ahatrace-1.0.0.tgz"
+node ~/.local/share/ahatrace/node_modules/ahatrace/bin/ahatrace.mjs install-skill
+node ~/.local/share/ahatrace/node_modules/ahatrace/bin/ahatrace.mjs doctor
+```
+
+发行包自带编译 CLI、完整 Skill 和离线 HTML 模板。实际字形检查与 PNG 输出需显式安装可选的 `@playwright/test` 和 Chromium；Windows 步骤、Linux 校验替代命令及浏览器组件安装见[跨平台安装说明](docs/RELEASING.md#install-a-prepared-archive)。维护者可用 `npm run release:prepare` 生成资产，此命令不会发布到 npm 或 GitHub。
 
 在待分析项目中开启新的 Agent 会话，输入：
 
@@ -34,7 +43,7 @@ node ~/.local/share/ahatrace/node_modules/ahatrace/bin/ahatrace.mjs install-skil
 交付包含架构图、流程图和机制图的图文指南。
 ```
 
-默认流程使用当前 Agent，**无需构建 HTML、启动网页或额外模型密钥**。安装器链接完整 Skill 目录，运行时仍在本仓库，因此应保留本项目及依赖。
+默认流程使用当前 Agent，**无需构建 HTML、启动网页或额外模型密钥**。安装器链接完整 Skill 目录，应保留所使用的源码仓库及依赖，或发行包的安装目录。
 
 默认安装到 Codex 技能目录并尊重 `CODEX_HOME`，也支持：
 
@@ -46,6 +55,7 @@ npm run skill:install -- --uninstall
 ```
 
 安装器保留其他来源的技能。自定义位置卸载时需使用相同参数；不同宿主的自动发现与生成质量见[使用指南](docs/USAGE.md)。
+通过发行包安装时，也可在安装目录的 `ahatrace.mjs install-skill` 后直接传入相同的 `--agent`、`--target` 或 `--uninstall` 选项。
 
 ## 可以这样用
 

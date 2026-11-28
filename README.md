@@ -8,6 +8,8 @@ AhaTrace is an agent skill for understanding local projects and technical concep
 
 ![Rendered architecture from the illustrated guide](docs/screenshots/diagram-guide.png)
 
+Source-backed semantic tours, mechanisms and practical tasks are also retained in optional HTML. Material-aware labels distinguish code, documents and knowledge topics. Use `review-template` and `review` to record an actual per-diagram review in a new fingerprint-bound bundle; Agent self-review stays distinct from human review. `doctor` reports core, HTML, browser and optional engine readiness separately. See [usage](docs/USAGE.md).
+
 ## Quick start
 
 Requires **Node.js 22.12+** and npm. Download or clone this repository into a directory you will keep, then run there:
@@ -17,14 +19,21 @@ npm ci
 npm run skill:install
 ```
 
-For a prepared lightweight release archive, a source checkout is unnecessary:
+For a prepared lightweight release archive, a source checkout is unnecessary. Place the archive and its `SHA256SUMS`, `release-manifest.json`, and `RELEASE_NOTES.md` in the current directory, then verify them on macOS or Linux:
 
 ```bash
-npm install --prefix ~/.local/share/ahatrace /path/to/ahatrace-1.0.0.tgz
-node ~/.local/share/ahatrace/node_modules/ahatrace/bin/ahatrace.mjs install-skill
+shasum -a 256 -c SHA256SUMS
 ```
 
-The archive contains the compiled CLI, complete Skill and offline HTML template. Core commands need no development dependencies; browser inspection is an optional add-on. Maintainers create it with `npm run release:pack`. This does not imply an already-published registry or GitHub release.
+Continue only if every file reports `OK`:
+
+```bash
+npm install --prefix ~/.local/share/ahatrace --omit=optional --ignore-scripts --no-audit --no-fund "$PWD/ahatrace-1.0.0.tgz"
+node ~/.local/share/ahatrace/node_modules/ahatrace/bin/ahatrace.mjs install-skill
+node ~/.local/share/ahatrace/node_modules/ahatrace/bin/ahatrace.mjs doctor
+```
+
+The archive contains the compiled CLI, complete Skill and offline HTML template. Core commands need no source checkout or development dependencies. `@playwright/test` and Chromium are explicit optional add-ons for actual font inspection and PNG output. See the [cross-platform installation instructions](docs/RELEASING.md#install-a-prepared-archive) for Windows, a Linux checksum alternative and the browser add-on. Maintainers can prepare the assets with `npm run release:prepare`; this does not publish to npm or GitHub.
 
 Open a new agent session in the project you want to understand:
 
@@ -34,7 +43,7 @@ Explain the relevant concepts with source references and test the mechanism
 with a suitable experiment. Deliver an illustrated guide with rendered diagrams.
 ```
 
-The default workflow uses your current agent. It needs no HTML build, web server, or separate model API key. Keep the AhaTrace checkout and its dependencies: the installed skill links to this runtime.
+The default workflow uses your current agent. It needs no HTML build, web server, or separate model API key. Keep the checkout and its dependencies, or the archive installation directory: the installed skill links to that runtime.
 
 The installer defaults to Codex and respects `CODEX_HOME`. Other destinations:
 
@@ -46,6 +55,7 @@ npm run skill:install -- --uninstall
 ```
 
 It preserves unrelated skills. For a custom installation, use the same destination options when uninstalling. Host discovery and model response quality depend on your agent; see the [installation guide](docs/USAGE.md).
+For an archive installation, pass the same `--agent`, `--target`, or `--uninstall` options directly after the installed `ahatrace.mjs install-skill` command.
 
 ## What you can do
 

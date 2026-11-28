@@ -8,10 +8,14 @@ import {
   ArrowUpRight,
   GitBranch,
 } from 'lucide-react';
+import { useState } from 'react';
 import type { Concept, Project } from '../core/project';
 import { explainNode } from '../core/graph';
 import { Empty } from './ui';
 import { edgeEvidenceLabels } from '../core/evidence';
+import { buildReadingPlan } from '../core/reading-plan';
+import { viewLabels, audienceLabels, materialType } from '../core/presentation';
+import { MechanismDetails, PracticalTasks, SourceReferences } from './LearningDetails';
 export function NodeReader({
   project,
   nodeId,
@@ -69,7 +73,9 @@ export function NodeReader({
         </div>
       )}
       <div className="reader-divider" />
-      <h3>从代码，深入一个知识点</h3>
+      <h3>
+        {materialType(project) === 'code' ? '从代码，深入一个知识点' : '从材料，深入一个知识点'}
+      </h3>
       {context.concepts.length ? (
         context.concepts.map((c) => (
           <button className="concept-link" key={c.id} onClick={() => onConcept(c.id)}>
@@ -98,7 +104,11 @@ export function NodeReader({
         </button>
       ))}
       {!context.sources.length && <p className="muted">上游未提供此节点的来源位置。</p>}
-      <div className="source-note">静态依赖展示代码中的连接，不表示生产请求一定经过这条路径。</div>
+      <div className="source-note">
+        {materialType(project) === 'code'
+          ? '静态依赖展示代码中的连接，不表示生产请求一定经过这条路径。'
+          : '关系表示材料中的组织逻辑或教学归纳，需结合来源和适用条件理解。'}
+      </div>
     </aside>
   );
 }
@@ -131,6 +141,12 @@ export function ConceptReader({
             <ArrowRight size={17} />
           </button>
         )}
+        {!concept.experiment && concept.questions.length > 0 && (
+          <button className="primary-button" onClick={onExperiment}>
+            检查理解
+            <ArrowRight size={17} />
+          </button>
+        )}
       </div>
       <div className="explanation-grid">
         {concept.explanation.map((section, i) => (
@@ -145,6 +161,8 @@ export function ConceptReader({
         <span>容易混淆的地方</span>
         <p>{concept.misconception}</p>
       </div>
+      <MechanismDetails concept={concept} project={project} onSource={onSource} />
+      <PracticalTasks concept={concept} />
       {concept.prerequisites.length > 0 && (
         <section className="prerequisites">
           <h3>先理解这些，会更容易</h3>
@@ -159,7 +177,13 @@ export function ConceptReader({
       )}
       <div className="concept-sources">
         <span>关联材料</span>
-        {concept.sourceIds.map((id) => (
+        {[
+          ...new Set([
+            ...concept.sourceIds,
+            ...(concept.mechanism?.claims.flatMap((c) => c.sourceRefs.map((r) => r.sourceId)) ??
+              []),
+          ]),
+        ].map((id) => (
           <button className="text-button" onClick={() => onSource(id)} key={id}>
             {project.sources.find((s) => s.id === id)?.path}
             <ArrowUpRight size={13} />
@@ -177,6 +201,8 @@ export function GuidedTour({
   onConcept,
   completed,
   onComplete,
+  onDiagram,
+  onSource,
 }: {
   project: Project;
   index: number;
@@ -185,8 +211,14 @@ export function GuidedTour({
   onConcept: (id: string) => void;
   completed: string[];
   onComplete: (id: string) => void;
+  onDiagram: (id: string) => void;
+  onSource: (id: string) => void;
 }) {
-  const step = project.tour[index];
+  const [audience, setAudience] = useState<'saved' | 'newcomer' | 'experienced'>('saved');
+  const steps =
+    audience === 'saved' ? project.tour : buildReadingPlan(project, { audience, limit: 50 }).steps;
+  const currentIndex = index < steps.length ? index : 0;
+  const step = steps[currentIndex];
   if (!step)
     return (
       <Empty title="还没有阅读路径">
@@ -195,10 +227,34 @@ export function GuidedTour({
     );
   return (
     <section className="tour-panel">
+      {project.tour.some((s) => s.learning) && (
+        <label className="tour-audience">
+          阅读受众
+          <select
+            aria-label="阅读受众"
+            value={audience}
+            onChange={(e) => {
+              setAudience(e.target.value as typeof audience);
+              onIndex(0);
+            }}
+          >
+            <option value="saved">材料保存的路径</option>
+            {(['newcomer', 'experienced'] as const)
+              .filter((a) =>
+                project.tour.some((s) => s.learning && ['all', a].includes(s.learning.audience)),
+              )
+              .map((a) => (
+                <option key={a} value={a}>
+                  {audienceLabels[a]}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
       <div className="tour-index">
-        {project.tour.map((t, i) => (
+        {steps.map((t, i) => (
           <button
-            className={`${i === index ? 'active' : ''} ${completed.includes(t.id) ? 'done' : ''}`}
+            className={`${i === currentIndex ? 'active' : ''} ${completed.includes(t.id) ? 'done' : ''}`}
             key={t.id}
             onClick={() => onIndex(i)}
           >
@@ -215,11 +271,40 @@ export function GuidedTour({
       </div>
       <div className="tour-content">
         <span className="kicker">
-          GUIDED PATH / {String(index + 1).padStart(2, '0')} OF{' '}
-          {String(project.tour.length).padStart(2, '0')}
+          GUIDED PATH / {String(currentIndex + 1).padStart(2, '0')} OF{' '}
+          {String(steps.length).padStart(2, '0')}
         </span>
         <h2>{step.title}</h2>
         <p>{step.description}</p>
+        {step.learning && (
+          <section className="semantic-learning" aria-label="语义导览">
+            <p className="source-note">
+              {viewLabels[step.learning.view]} · {audienceLabels[step.learning.audience]}
+            </p>
+            <h3>{step.learning.question}</h3>
+            <div className="learning-diagrams">
+              {step.learning.diagramIds.map((id) => (
+                <button className="subtle-button" key={id} onClick={() => onDiagram(id)}>
+                  看图：{project.diagrams.find((d) => d.id === id)!.title}
+                  <ArrowUpRight size={16} />
+                </button>
+              ))}
+            </div>
+            <p>例子：{step.learning.example}</p>
+            <p>完成判断：{step.learning.checkpoint}</p>
+            {step.learning.prerequisites.length > 0 && (
+              <div>
+                前置知识：
+                {step.learning.prerequisites.map((id) => (
+                  <button className="text-button" key={id} onClick={() => onConcept(id)}>
+                    {project.concepts.find((c) => c.id === id)!.title}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+        <SourceReferences project={project} refs={step.sourceRefs} onSource={onSource} />
         {step.languageLesson && <p className="source-note">关联知识：{step.languageLesson}</p>}
         <div className="tour-node-list">
           {step.nodeIds.map((id) => (
@@ -227,7 +312,7 @@ export function GuidedTour({
               <FileCode2 size={25} />
               <strong>{project.nodes.find((n) => n.id === id)?.label}</strong>
               <span>
-                查看节点与原始代码
+                查看节点与原始材料
                 <ArrowRight size={16} />
               </span>
             </button>
@@ -246,8 +331,8 @@ export function GuidedTour({
         <div className="tour-navigation">
           <button
             className="subtle-button"
-            disabled={index === 0}
-            onClick={() => onIndex(index - 1)}
+            disabled={currentIndex === 0}
+            onClick={() => onIndex(currentIndex - 1)}
           >
             <ArrowLeft size={16} />
             上一步
@@ -256,7 +341,7 @@ export function GuidedTour({
             className="primary-button"
             onClick={() => {
               onComplete(step.id);
-              if (index < project.tour.length - 1) onIndex(index + 1);
+              if (currentIndex < steps.length - 1) onIndex(currentIndex + 1);
             }}
           >
             {completed.includes(step.id) ? '已读，继续' : '理解了，继续'}
@@ -264,8 +349,8 @@ export function GuidedTour({
           </button>
           <button
             className="subtle-button"
-            disabled={index === project.tour.length - 1}
-            onClick={() => onIndex(index + 1)}
+            disabled={currentIndex === steps.length - 1}
+            onClick={() => onIndex(currentIndex + 1)}
           >
             下一步
             <ArrowRight size={16} />

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { projectSchema, validateProject, type Project } from './project';
+import { materialType } from './presentation';
 
 export const lessonDraftSchema = projectSchema.shape.concepts.element
   .extend({ nodeIds: z.array(z.string().min(1)).max(100).default([]) })
@@ -18,6 +19,7 @@ export function applyLesson(project: Project, input: unknown, replace = false): 
     node.conceptIds = node.conceptIds.filter((id) => id !== concept.id);
     if (nodeIds.includes(node.id)) node.conceptIds.push(concept.id);
   }
+  next.materialType = materialType(project);
   next.sourceKind = 'authored';
   next.warnings.push(
     `Agent 编写的讲解「${concept.title}」：结构已校验，事实、题目与学习效果仍需审阅。`,

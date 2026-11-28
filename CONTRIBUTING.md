@@ -44,6 +44,8 @@ When a change affects:
 
 Generated builds, HTML demos, logs, receipts, archives, and personal material are ignored. Do not add them to a pull request. Keep only curated documentation screenshots; update them deliberately when the interface changes.
 
+Maintainers preparing a release should follow [release preparation and review](docs/RELEASING.md). Local packaging and passing local checks do not publish a release or establish that remote CI has passed.
+
 ## 贡献知识点
 
 从 `examples/payment-retry.ahatrace.json` 或 `examples/cache-project.ahatrace.json` 开始，提交一份小而完整的材料：目标、来源、机制、误区、前置条件、迁移题，适合时绑定已有实验。明确区分来源事实、作者推断与模型假设；内容格式见[使用与创作指南](docs/USAGE.md)。

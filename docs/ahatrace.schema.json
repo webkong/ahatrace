@@ -40,6 +40,14 @@
         "authored"
       ]
     },
+    "materialType": {
+      "type": "string",
+      "enum": [
+        "code",
+        "document",
+        "knowledge"
+      ]
+    },
     "sources": {
       "maxItems": 500,
       "type": "array",

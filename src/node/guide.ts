@@ -15,6 +15,8 @@ import { z } from 'zod';
 import { diagramFilename, requireVisualGuide } from '../core/diagram-schema';
 import { renderDiagramSvg } from '../core/diagram-svg';
 import { renderMarkdown } from '../core/markdown';
+import { materialType } from '../core/presentation';
+import { validateReview } from '../core/review';
 import { buildReadingPlan } from '../core/reading-plan';
 import { scopeProject, describeScope, type ShareScope } from '../core/delivery';
 import { validateGuideReferences } from '../core/guide-references';
@@ -35,14 +37,14 @@ const stageSchema = z.object({
   status: z.enum(['passed', 'skipped', 'unverified']),
   detail: z.string(),
 });
-const receiptSchema = z.object({
+export const receiptSchema = z.object({
   schemaVersion: z.literal(1),
   producer: z.literal('ahatrace'),
   projectId: z.string(),
   materialHash: z.string(),
   createdAt: z.string(),
   stages: z.array(stageSchema),
-  visualReview: z.literal('not-requested'),
+  visualReview: z.enum(['not-requested', 'passed']),
   artifacts: z.array(z.object({ path: z.string(), sha256: z.string().regex(/^[a-f0-9]{64}$/) })),
 });
 export type GuideReceipt = z.infer<typeof receiptSchema>;
@@ -143,7 +145,7 @@ export async function writeGuide(
         name: diagramFilename(diagram, index),
         svg: options.archifyRoot
           ? await renderWithArchify(diagram, options.archifyRoot)
-          : renderDiagramSvg(diagram),
+          : renderDiagramSvg(diagram, undefined, materialType(selected)),
       });
     stages.push({
       id: stage,
@@ -278,7 +280,7 @@ export async function checkGuide(directory: string) {
     if (unique.has(file.path)) throw new Error('交付收据包含重复路径');
     unique.add(file.path);
     if (
-      !/^(?:guide\.md|project\.json|scope\.json|experiments\.json|diagrams\/[a-z0-9-]+\.(?:svg|png))$/.test(
+      !/^(?:guide\.md|project\.json|scope\.json|experiments\.json|review\.json|diagrams\/[a-z0-9-]+\.(?:svg|png))$/.test(
         file.path,
       )
     )
@@ -315,10 +317,25 @@ export async function checkGuide(directory: string) {
     );
     validateExperimentGuide(report, markdown);
   }
+  if (
+    (receipt.visualReview === 'passed') !== unique.has('review.json') ||
+    (receipt.visualReview === 'passed') !==
+      receipt.stages.some((s) => s.id === 'review' && s.status === 'passed')
+  )
+    throw new Error('复核状态与复核文件/阶段不一致');
+  const review = unique.has('review.json')
+    ? validateReview(
+        JSON.parse(await readFile(path.join(root, 'review.json'), 'utf8')),
+        project,
+        receipt.materialHash,
+        receipt.artifacts.filter((f) => f.path !== 'review.json'),
+      )
+    : undefined;
   return {
     ok: true,
     files: receipt.artifacts.length,
     stages: receipt.stages,
     visualReview: receipt.visualReview,
+    ...(review ? { reviewer: review.reviewer, reviewLimitation: review.limitation } : {}),
   };
 }

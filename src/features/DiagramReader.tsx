@@ -1,17 +1,21 @@
 import { useMemo, useState } from 'react';
 import type { Project } from '../core/project';
-import { evidenceLabels, roleLabels } from '../core/diagram-schema';
+import { materialType, materialPresentation } from '../core/presentation';
 import { layoutDiagram, renderDiagramSvg } from '../core/diagram-svg';
 import { diagramSourceRefs } from '../core/evidence';
 
 export function DiagramReader({
   project,
   onSource,
+  initialDiagramId,
 }: {
   project: Project;
   onSource: (id: string) => void;
+  initialDiagramId?: string;
 }) {
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState(initialDiagramId ?? '');
+  const type = materialType(project);
+  const presentation = materialPresentation(type);
   const diagram = project.diagrams.find((d) => d.id === selected) ?? project.diagrams[0];
   const [stepSelection, setStepSelection] = useState({ diagramId: '', id: '' });
   const activeStep =
@@ -19,10 +23,13 @@ export function DiagramReader({
       ? diagram.steps?.find((s) => s.id === stepSelection.id)
       : undefined;
   const focusedSvg = useMemo(
-    () => (diagram ? renderDiagramSvg(diagram, activeStep) : ''),
-    [diagram, activeStep],
+    () => (diagram ? renderDiagramSvg(diagram, activeStep, type) : ''),
+    [diagram, activeStep, type],
   );
-  const svg = useMemo(() => (diagram ? renderDiagramSvg(diagram) : ''), [diagram]);
+  const svg = useMemo(
+    () => (diagram ? renderDiagramSvg(diagram, undefined, type) : ''),
+    [diagram, type],
+  );
   if (!diagram) return null;
   const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   const width = layoutDiagram(diagram).width;
@@ -33,14 +40,14 @@ export function DiagramReader({
       <nav className="diagram-selector" aria-label="选择讲解图">
         {project.diagrams.map((d) => (
           <button key={d.id} aria-pressed={d.id === diagram.id} onClick={() => setSelected(d.id)}>
-            <small>{roleLabels[d.role]}</small>
+            <small>{presentation.roles[d.role]}</small>
             <span>{d.title}</span>
           </button>
         ))}
       </nav>
       <div className="diagram-heading">
         <div>
-          <small>{evidenceLabels[diagram.evidence]}</small>
+          <small>{presentation.evidence[diagram.evidence]}</small>
           <h2>{diagram.question}</h2>
         </div>
         <a href={url} download={`${diagram.id}.svg`}>
@@ -97,7 +104,9 @@ export function DiagramReader({
       <p className="diagram-conclusion">{diagram.conclusion}</p>
       <p className="diagram-explanation">{diagram.explanation}</p>
       <details className="diagram-sources">
-        <summary>查看源码依据（{sourceIds.length}）</summary>
+        <summary>
+          {presentation.diagramSources}（{sourceIds.length}）
+        </summary>
         {sourceIds.map((id) => {
           const source = project.sources.find((s) => s.id === id)!;
           const ranges = refs.filter((r) => r.sourceId === id);

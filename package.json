@@ -30,6 +30,9 @@
     "test:graphify": "tsx scripts/verify-graphify.ts",
     "build:release": "npm run build && node scripts/build-release.mjs",
     "release:pack": "npm run build:release && npm pack ./dist-release/package --ignore-scripts --pack-destination ./dist-release",
+    "release:prepare": "npm run build:release && node scripts/prepare-release.mjs",
+    "release:preflight": "node scripts/release-preflight.mjs",
+    "release:verify-assets": "node scripts/verify-release-assets.mjs",
     "test:release": "node scripts/verify-release.mjs"
   },
   "dependencies": {

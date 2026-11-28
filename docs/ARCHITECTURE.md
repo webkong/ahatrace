@@ -112,7 +112,7 @@ ScanOptions.sources（CLI 可重复 --source）在统一根目录内选择文件
 
 `applyDiagrams` 合并并重验 Project，重复 ID 须显式替换。context 返回相关图解，范围裁剪仅保留引用完整的图解及图专属来源。DiagramReader 复用内置渲染器，提供切图、SVG 下载、来源定位及 steps 与对象的双向聚焦，键盘可选步骤，窄屏在图框内滚动。
 
-`src/node/guide.ts` 拥有统一 contract → evidence → render → browser → references → publish 管线。finalize 使用 node/evidence.ts 核验当前文件、node/svg-check.ts 在无网络无脚本的已有 Chromium 中检查实际字形；任一阶段失败不发布。verification.json 绑定材料与 SVG/PNG/Markdown 指纹，check 检查后续变化。收据不签名，visualReview 明确 not-requested。guide 是兼容入口，未请求的浏览器/来源检查明确 skipped。完整项目至少有架构、流程、机制；focused 至少一张。
+`src/node/guide.ts` 拥有统一 contract → evidence → render → browser → references → publish 管线。finalize 使用 node/evidence.ts 核验当前文件、node/svg-check.ts 在无网络无脚本的已有 Chromium 中检查实际字形；任一阶段失败不发布。verification.json 绑定材料与 SVG/PNG/Markdown 指纹，check 检查后续变化。收据不签名，visualReview 未请求时为 not-requested；显式 review 创建绑定成品指纹的新包并保留实际 reviewer 身份类型。guide 是兼容入口，未请求的浏览器/来源检查明确 skipped。完整项目至少有架构、流程、机制；focused 至少一张。
 
 `core/guide-references.ts` 拥有图片标题转义与受控 Markdown 的独立配图引用校验，跳过围栏代码块和 HTML 注释；每张图须有 SVG 或 PNG 引用，实际引用文件须在收据中，不能仅凭另一个格式的文件存在通过。`core/scope-report.ts` 拥有范围清单的结构、唯一性、集合一致性与请求/图型模式校验。Node 的生成和 check 复用这些纯规则；check 在核对文件指纹后继续检查图文和范围一致性。原始完整材料未打包时，省略 ID 的原始归属无法仅凭局部包验证，重写未签名收据也不形成可信证明。
 
@@ -199,3 +199,9 @@ reading-plan.ts 优先采用 Agent 编写、有来源的结构/业务/机制导�
 `core/evidence.ts` 的 conceptSourceRefs 汇总知识点与机制断言来源，context、分享、来源使用索引共用。`concept.mechanism` 绑定事实/推断/观测、条件反例、迁移题和验证边界；可选 tasks 定义可审核的开放任务。`core/assessment.ts` 拥有无答案发题、完整作答/评分契约、确定性评分和分参与者配对报告。`node/assessment.ts` 复用来源核验读取实际产物并比对指纹，CLI 适配记录文件和根目录；不执行作答、不自动判断自由文本语义、不产生真人数据。
 
 `scripts/build-release.mjs` 在 dist-release 中构建含内联 TypeScript/Zod 运行能力的 ESM CLI、完整 Skill、文档与离线模板。发行核心没有运行 npm 依赖；浏览器组件为 optional peer。Skill runner 自动选择编译运行时或源码 tsx 路径，输入/输出始终相对调用目录。发布包的创建、独立安装验收和外部 registry/GitHub 发布是不同动作。
+
+`scripts/prepare-release.mjs` 拥有发行文件白名单、版本说明选择和归档内容校验，生成 `dist-release/github/` 四份资产；`verify-release-assets.mjs` 在每次下载后复核清单、SHA256 和来源提交绑定。`release-preflight.mjs` 只读检查已存在标签、已审查提交、main 祖先和干净工作区，`release-remote.mjs` 在创建草稿前后重新解析远端标签。GitHub 发行工作流复用同一个候选归档完成跨平台安装，全部门禁通过才以独立写权限创建草稿；它不移动标签、覆盖已有 Release 或公开发布。
+
+## 展示语义与成品复核边界
+
+core/presentation.ts 拥有 materialType 兼容推定与证据、图型、题型的显示规则，Markdown/SVG/React 共用；不改变原始证据强度。core/review.ts 拥有逐图复核契约与指纹、覆盖、判断校验；node/review.ts 先检查原包，再原字节复制到新目录并附 review.json。node/guide.ts 的 check 同时检查复核状态和绑定；未签名记录不认证身份。features/LearningDetails.tsx 展示机制断言、精确来源、反例、验证和实际任务，Reading.tsx 使用 core 受众计划与图片导航，App 只组合事件。Skill 的 doctor.mjs 仅依赖 Node，开发依赖缺失时仍可返回结构化诊断；启动探测和可选组件存在性均不替代质量验收。

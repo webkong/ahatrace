@@ -1,0 +1,225 @@
+name: Prepare GitHub release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag matching package.json (for example v1.0.0)
+        required: true
+        type: string
+      expected_sha:
+        description: Full reviewed 40-character commit SHA behind that tag
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    name: Validate source and build candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.source.outputs.version }}
+      tag: ${{ steps.source.outputs.tag }}
+      commit: ${{ steps.source.outputs.commit }}
+      archive: ${{ steps.source.outputs.archive }}
+      prerelease: ${{ steps.source.outputs.prerelease }}
+      sha256: ${{ steps.assets.outputs.sha256 }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Verify existing tag, reviewed commit and main ancestry
+        id: source
+        env:
+          AHATRACE_RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+          AHATRACE_EXPECTED_SHA: ${{ inputs.expected_sha || github.sha }}
+        run: npm run release:preflight
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run check
+      - run: npm run schema:generate
+      - run: git diff --exit-code -- docs/ahatrace.schema.json
+      - run: node scripts/build-release.mjs
+      - run: node scripts/prepare-release.mjs
+      - name: Verify candidate checksums and clean source identity
+        id: assets
+        env:
+          AHATRACE_RELEASE_VERSION: ${{ steps.source.outputs.version }}
+          AHATRACE_EXPECTED_SHA: ${{ steps.source.outputs.commit }}
+        run: npm run release:verify-assets -- --require-clean
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: upload
+        with:
+          name: github-release-candidate
+          path: dist-release/github/
+          retention-days: 14
+          if-no-files-found: error
+
+  compatibility:
+    name: Minimum Node 22.12 compatibility
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.candidate.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run test:cli
+      - run: npm run test:skill
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact_id }}
+          path: dist-release/github/
+          digest-mismatch: error
+      - name: Verify and install the candidate on the minimum Node version
+        env:
+          AHATRACE_RELEASE_VERSION: ${{ needs.candidate.outputs.version }}
+          AHATRACE_EXPECTED_SHA: ${{ needs.candidate.outputs.commit }}
+          AHATRACE_EXPECTED_ARCHIVE_SHA: ${{ needs.candidate.outputs.sha256 }}
+          RELEASE_ARCHIVE: ${{ needs.candidate.outputs.archive }}
+        run: |
+          npm run release:verify-assets -- --require-clean
+          npm run test:release -- --archive "dist-release/github/$RELEASE_ARCHIVE"
+
+  browser:
+    name: Browser, Skill and offline delivery
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.candidate.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:cli
+      - run: npm run test:skill -- --require-browser
+      - run: npm run test:e2e
+      - run: npm run test:e2e:production
+      - run: npm run demo:export
+      - run: npm run test:delivery
+
+  install:
+    name: Install candidate (${{ matrix.os }})
+    needs: candidate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.candidate.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact_id }}
+          path: dist-release/github/
+          digest-mismatch: error
+      - name: Verify exact downloaded candidate
+        env:
+          AHATRACE_RELEASE_VERSION: ${{ needs.candidate.outputs.version }}
+          AHATRACE_EXPECTED_SHA: ${{ needs.candidate.outputs.commit }}
+          AHATRACE_EXPECTED_ARCHIVE_SHA: ${{ needs.candidate.outputs.sha256 }}
+        run: npm run release:verify-assets -- --require-clean
+      - name: Install and exercise the archive that will be uploaded
+        env:
+          RELEASE_ARCHIVE: ${{ needs.candidate.outputs.archive }}
+          AHATRACE_EXPECTED_ARCHIVE_SHA: ${{ needs.candidate.outputs.sha256 }}
+        shell: bash
+        run: npm run test:release -- --archive "dist-release/github/$RELEASE_ARCHIVE" --require-browser
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: install-receipt-${{ matrix.os }}
+          path: .local/verification/release-*/verification.json
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: error
+
+  draft:
+    name: Create unpublished draft with verified assets
+    needs: [candidate, compatibility, browser, install]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.candidate.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact_id }}
+          path: dist-release/github/
+          digest-mismatch: error
+      - name: Recheck tag and candidate before creating draft
+        env:
+          AHATRACE_RELEASE_TAG: ${{ needs.candidate.outputs.tag }}
+          AHATRACE_RELEASE_VERSION: ${{ needs.candidate.outputs.version }}
+          AHATRACE_EXPECTED_SHA: ${{ needs.candidate.outputs.commit }}
+          AHATRACE_EXPECTED_ARCHIVE_SHA: ${{ needs.candidate.outputs.sha256 }}
+        run: |
+          npm run release:preflight
+          npm run release:verify-assets -- --require-clean
+      - name: Create draft only; never overwrite an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.candidate.outputs.tag }}
+          RELEASE_ARCHIVE: ${{ needs.candidate.outputs.archive }}
+          RELEASE_COMMIT: ${{ needs.candidate.outputs.commit }}
+          RELEASE_PRERELEASE: ${{ needs.candidate.outputs.prerelease }}
+          AHATRACE_EXPECTED_ARCHIVE_SHA: ${{ needs.candidate.outputs.sha256 }}
+        run: |
+          node scripts/release-remote.mjs --require-missing-release
+          gh release create "$RELEASE_TAG" \
+            "dist-release/github/$RELEASE_ARCHIVE" \
+            dist-release/github/SHA256SUMS \
+            dist-release/github/release-manifest.json \
+            dist-release/github/RELEASE_NOTES.md \
+            --draft --verify-tag --prerelease="$RELEASE_PRERELEASE" \
+            --title "AhaTrace $RELEASE_TAG" \
+            --notes-file dist-release/github/RELEASE_NOTES.md
+          node scripts/release-remote.mjs --verify-draft-assets dist-release/github

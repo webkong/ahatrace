@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import type { Project } from '../core/project';
 import { parseProjectJSON } from '../core/project';
+import { materialType } from '../core/presentation';
 import { importProject } from '../core/importers';
 import { embedProject, scopeProject, type ShareScope } from '../core/delivery';
 import { ProjectMap } from '../features/ProjectMap';
@@ -63,6 +64,7 @@ export function App({
   const [conceptId, setConceptId] = useState(initialProject.concepts[0]?.id ?? '');
   const [sourceId, setSourceId] = useState(initialProject.sources[0]?.id ?? '');
   const [tourIndex, setTourIndex] = useState(0);
+  const [diagramRequest, setDiagramRequest] = useState({ id: '', sequence: 0 });
   const [path, setPath] = useState<string[]>([]);
   const [progress, setProgress] = useState(() => loadProgress(initialProject));
   const [modal, setModal] = useState<'import' | 'export' | 'settings' | 'help' | null>(null);
@@ -400,7 +402,7 @@ export function App({
               </h1>
               <p>
                 {tab === 'map'
-                  ? '一张项目地图，一条阅读路径，再加一次亲手验证。把零散的代码，连接成清晰的认知。'
+                  ? `一张${materialType(project) === 'code' ? '项目' : '主题'}地图，一条阅读路径，再加一次亲手验证。把零散的${materialType(project) === 'code' ? '代码' : '材料'}，连接成清晰的认知。`
                   : project.description}
               </p>
             </div>
@@ -411,7 +413,9 @@ export function App({
                 {progress.audience === 'overview'
                   ? '快速概览'
                   : progress.audience === 'deep'
-                    ? '深入代码'
+                    ? materialType(project) === 'code'
+                      ? '深入代码'
+                      : '深入材料'
                     : '循序学习'}
               </div>
               <ChevronDown size={14} />
@@ -438,7 +442,7 @@ export function App({
               </div>
               <div>
                 <strong>{project.edges.length}</strong>
-                <span>静态关系</span>
+                <span>{materialType(project) === 'code' ? '静态关系' : '材料关系'}</span>
               </div>
               <div>
                 <strong>{project.concepts.length}</strong>
@@ -483,7 +487,8 @@ export function App({
             {tab === 'map' && (
               <>
                 <DiagramReader
-                  key={project.id + project.createdAt}
+                  key={project.id + project.createdAt + ':' + diagramRequest.sequence}
+                  initialDiagramId={diagramRequest.id}
                   project={project}
                   onSource={selectSource}
                 />
@@ -523,6 +528,7 @@ export function App({
             )}
             {tab === 'tour' && (
               <GuidedTour
+                key={project.id + project.createdAt}
                 project={project}
                 index={tourIndex}
                 onIndex={setTourIndex}
@@ -531,6 +537,11 @@ export function App({
                   go('map');
                 }}
                 onConcept={selectConcept}
+                onSource={selectSource}
+                onDiagram={(id) => {
+                  setDiagramRequest((r) => ({ id, sequence: r.sequence + 1 }));
+                  go('map');
+                }}
                 completed={progress.completed}
                 onComplete={(id) =>
                   setProgress((p) => ({ ...p, completed: [...new Set([...p.completed, id])] }))
@@ -756,7 +767,9 @@ export function App({
             >
               <option value="overview">快速概览：先看职责和关系</option>
               <option value="learn">循序学习：连接机制与知识点</option>
-              <option value="deep">深入代码：检查关系类型与证据</option>
+              <option value="deep">
+                深入{materialType(project) === 'code' ? '代码' : '材料'}：检查关系类型与证据
+              </option>
             </select>
           </label>
           {(
@@ -809,7 +822,10 @@ export function App({
               <BookOpen />
               <div>
                 <strong>沿着阅读路径深入</strong>
-                <p>用短导览连接代码职责，再进入关联的知识点。</p>
+                <p>
+                  用短导览连接{materialType(project) === 'code' ? '代码职责' : '主题脉络'}
+                  ，再进入关联的知识点。
+                </p>
               </div>
             </li>
             <li>

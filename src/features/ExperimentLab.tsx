@@ -10,6 +10,7 @@ import {
   Info,
 } from 'lucide-react';
 import type { Concept } from '../core/project';
+import { questionLabel } from '../core/presentation';
 import { simulateSingleflight, simulateRetry, simulateTTL } from '../core/experiments';
 
 function Range({
@@ -435,13 +436,19 @@ function Quiz({
   return (
     <section className="quiz-section">
       <div>
-        <span className="kicker">TRANSFER YOUR UNDERSTANDING</span>
-        <h2>换一个场景，你还会判断吗？</h2>
-        <p>答对示例只是开始，把理解迁移到新问题。</p>
+        <span className="kicker">CHECK YOUR UNDERSTANDING</span>
+        <h2>
+          {concept.questions.every((q) => q.kind === 'transfer')
+            ? '换一个场景，你还会判断吗？'
+            : '检查理解，再尝试迁移'}
+        </h2>
+        <p>理解题检验当前机制，迁移题要求改变条件后再判断。</p>
       </div>
       {concept.questions.map((q) => (
         <fieldset className="quiz-card" key={q.id}>
-          <legend>{q.prompt}</legend>
+          <legend>
+            {questionLabel(q.kind)}：{q.prompt}
+          </legend>
           <div className="quiz-options">
             {q.options.map((option, i) => (
               <label

@@ -15,6 +15,13 @@ try {
     throw new Error(
       '未找到知因运行时；请按项目 README 安装完整项目，或用 AHATRACE_ROOT 指向其目录',
     );
+  const args = process.argv.slice(2);
+  if (args[0] === 'doctor') {
+    const { diagnose } = await import('./doctor.mjs');
+    const result = await diagnose(root, args.slice(1));
+    console.log(JSON.stringify(result, null, 2));
+    process.exit(result.ready ? 0 : 1);
+  }
   const [major, minor] = process.versions.node.split('.').map(Number);
   if (major < 22 || (major === 22 && minor < 12)) throw new Error('需要 Node.js 22.12 或更新版本');
   const require = createRequire(path.join(root, 'package.json'));
@@ -31,25 +38,7 @@ try {
       throw new Error(`运行时依赖尚未安装，请在知因目录执行 npm ci：${root}`);
     }
   }
-  const args = process.argv.slice(2);
-  if (args[0] === 'doctor') {
-    if (args.length !== 1) throw new Error('doctor 不接受其他参数');
-    await access(compiled ? runtime : path.join(root, 'src/node/cli.ts'));
-    console.log(
-      JSON.stringify(
-        {
-          ready: true,
-          root,
-          node: process.version,
-          htmlRequired: false,
-          separateModelKeyRequired: false,
-          runtime: compiled ? 'compiled' : 'development',
-        },
-        null,
-        2,
-      ),
-    );
-  } else {
+  {
     const build = args[0] === 'build-html';
     if (build && args.length !== 1) throw new Error('build-html 不接受其他参数');
     if (build && compiled) {
@@ -58,10 +47,22 @@ try {
       process.exit(0);
     }
     const child = build
-      ? spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], {
-          cwd: root,
-          stdio: 'inherit',
-        })
+      ? spawn(
+          process.env.npm_execpath
+            ? process.execPath
+            : process.platform === 'win32'
+              ? 'cmd.exe'
+              : 'npm',
+          process.env.npm_execpath
+            ? [process.env.npm_execpath, 'run', 'build']
+            : process.platform === 'win32'
+              ? ['/d', '/s', '/c', 'npm run build']
+              : ['run', 'build'],
+          {
+            cwd: root,
+            stdio: 'inherit',
+          },
+        )
       : spawn(
           process.execPath,
           compiled ? [runtime, ...args] : [runtime, path.join(root, 'src/node/cli.ts'), ...args],

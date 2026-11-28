@@ -441,17 +441,17 @@ npm run format:check
 
 ## 轻量发行安装
 
-维护者在源码目录执行 `npm ci`、`npm run release:pack`，得到 `dist-release/ahatrace-1.0.0.tgz`。此命令只制作本地安装包，不发布到 registry 或 GitHub。使用者将包放到本机后：
+GitHub 发行使用 `npm run release:prepare`，在 `dist-release/github/` 生成安装包、SHA256、版本清单和说明，按[跨平台安装步骤](RELEASING.md#install-a-prepared-archive)先校验再安装。兼容命令 `npm run release:pack` 仍可单独生成 `dist-release/ahatrace-1.0.0.tgz`。两者只制作本地资产，不发布到 registry 或 GitHub。使用者将已校验的包放到本机后：
 
 ```bash
-npm install --prefix ~/.local/share/ahatrace /绝对路径/ahatrace-1.0.0.tgz
+npm install --prefix ~/.local/share/ahatrace --omit=optional --ignore-scripts --no-audit --no-fund /绝对路径/ahatrace-1.0.0.tgz
 node ~/.local/share/ahatrace/node_modules/ahatrace/bin/ahatrace.mjs install-skill
 node ~/.local/share/ahatrace/node_modules/ahatrace/bin/ahatrace.mjs doctor
 ```
 
-`doctor.runtime` 应为 `compiled`。保留安装目录；Skill 链接到其中的完整资源，不依赖开发 checkout。也可使用安装目录中的 `.bin/ahatrace`；以下命令示例中的 `npm run cli --` 可替换为该可执行路径。新目录可离线安装已获得的 tgz，核心命令没有需要下载的运行依赖。外部 Graphify 引擎和浏览器始终可选，不包含在核心包中。
+`doctor.runtime` 应为 `compiled`。保留安装目录和本地安装包；Skill 链接到其中的完整资源，不依赖开发 checkout。也可使用安装目录中的 `.bin/ahatrace`；以下命令示例中的 `npm run cli --` 可替换为该可执行路径。发行包包含已审查的 `examples/` 输入，执行样例时可先进入 `node_modules/ahatrace`，或将输入路径改为该目录下的绝对路径；产物输出到自己的工作目录。新目录可离线安装已获得的 tgz，核心命令没有需要下载的运行依赖。外部 Graphify 引擎和浏览器始终可选，不包含在核心包中。
 
-正式 `finalize` 的实际字形检查和 `--png` 需要可选的 `@playwright/test` 与已准备好的 Chromium。可在上述安装目录显式运行 `npm install --no-save @playwright/test`，再按 Playwright 的本机浏览器安装方法准备 Chromium。工具不会代为安装或下载。缺少浏览器时使用 `guide`，收据明确 `browser=skipped`；不能称为正式字形验收。发行包已带离线模板，`export` 不需要先构建；`build-html` 仅确认模板可用。
+正式 `finalize` 的实际字形检查和 `--png` 需要可选的 `@playwright/test` 与已准备好的 Chromium。可显式运行 `npm install --prefix ~/.local/share/ahatrace --no-save --ignore-scripts --no-audit --no-fund '@playwright/test@^1.58.2'`，再执行该安装目录内 Playwright CLI 的 `install chromium`；完整命令见跨平台安装步骤。工具不会代为安装或下载。缺少浏览器时使用 `guide`，收据明确 `browser=skipped`；不能称为正式字形验收。发行包已带离线模板，`export` 不需要先构建；`build-html` 仅确认模板可用。
 
 ## 多语言引擎、缓存与中文检索
 
@@ -551,3 +551,33 @@ npm run cli -- evaluate examples/learning-project.ahatrace.json \
 必须逐题、逐任务和逐评分项覆盖；错误指纹、重复/遗漏、无效选项、倒置时间、同一参与者同阶段多份记录均拒绝。开放任务只有所有评分项通过才算该任务正确，选择题每题一项，accuracy 的分母为当前阶段全部题目与任务数。证据缺失、越界或字节变化时 CLI 不接受记录。审核理由属于记录者判断；文件 hash 一致不能证明答案正确，也不防作弊。
 
 报告逐人配对前测/后测正确率与耗时差，迁移题/任务另列正确率和耗时；缺阶段明确列出，不自动挑较高分。真人、Agent、夹具分开，空记录返回零参与者与未验证状态，不制造样本。前后测使用同组题，有重复作答效应，且未设计随机对照，因此 learningEffect 保持 unverified。当前机器回归证明评估链路可用，不能替代实际参与者研究、因果学习收益或生产改动验收。
+
+## 材料语义、完整 HTML 与正式复核
+
+Project v1 的可选 materialType 为 code/document/knowledge。显式值优先；旧非 authored 材料保留代码语义，旧 authored 按代码语言/符号线索识别代码，有其他来源时视为文档，无来源时视为知识主题。lesson 保留合并前材料类型。文档与知识材料以“材料摘录／教学归纳／实证观测”展示原有 evidence，含义与证据强度不升级；外部网页只在正文提供链接时仍未核验新鲜度。理解题 kind=recall（旧缺省相同）与 kind=transfer 分别标注。
+
+HTML 阅读器展示语义导览的问题、例子、前置、检查点和配图跳转，可按已保存的入门／深入导览切换；机制的逐条断言、独立来源、反例、验证结果和实际任务同样保留。开放任务的复核参考折叠显示，网页不执行产物；实际评估继续使用 assess/score/evaluate。阅读深度便签与受众路径是独立设置。
+
+实际复核后生成新包：
+
+```bash
+npm run cli -- review-template .local/guide -o .local/review.json
+# 填写真实复核者、时间、局限和每张图的四项判断
+npm run cli -- review .local/guide --draft .local/review.json -o .local/reviewed
+npm run cli -- check .local/reviewed
+```
+
+review.json 的 reviewer={id,actor} 中 actor 仅支持 human/agent，Agent 自查填 agent；reviewedAt 是 ISO UTC 时间，limitation 说明范围。diagrams[].checks 包含 mainPath/exceptions/sources/readability，每项 {result,evidence}；result 为 passed/not-applicable/failed，evidence 写具体来源/图中对象与理由。主链路和可读性不能免检。模板中的 materialHash 与 artifacts 绑定 project.json、guide.md 和配图等全部原始成品；缺图、错误指纹、失败判断或未填项均拒绝。
+
+复核版保留原有来源验收信息，新增 review.json、review 阶段与 visualReview=passed，check 返回实际 reviewer；原包不变，目标目录不能覆盖。未请求仍为 not-requested，旧收据兼容。复核不会读取当前目标来源、重跑其代码或证明真人身份；源码变化应重新 finalize，未签名记录也不构成防伪或学习收益证明。
+
+## 分能力环境诊断
+
+已安装 Skill 的 doctor 分别报告 core、html、browser、graphify，每项给出 available/missing/partial/not-checked 和必要修复建议。core 实际启动本工具 CLI --help，开发安装另检查 tsx/typescript/zod；退出码 0 和 ready=true 仅表示核心启动通过。HTML 只检查模板存在，browser 只检查 Playwright 与 Chromium 可执行文件存在，不启动浏览器或宣称字形验收通过。
+
+```bash
+node skills/ahatrace/scripts/ahatrace.mjs doctor
+node skills/ahatrace/scripts/ahatrace.mjs doctor --graphify-root /受信目录 --python /已有环境/bin/python
+```
+
+Graphify 检查目录、Python 和语言模块的可发现性，不导入目标代码、不自动下载任何组件；真正引擎兼容性需专项扫描验证。依赖缺失时在源码运行时目录执行 npm ci；需要正式 finalize 时显式准备 Chromium。发行包核心保持无运行依赖。

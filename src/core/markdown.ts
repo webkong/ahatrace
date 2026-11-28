@@ -1,5 +1,13 @@
 import type { Project } from './project';
-import { evidenceLabels, roleLabels } from './diagram-schema';
+import {
+  materialType,
+  materialPresentation,
+  questionLabel,
+  viewLabels,
+  audienceLabels,
+  basisLabels,
+  validationLabels,
+} from './presentation';
 import { edgeEvidenceLabels, type SourceRef } from './evidence';
 import { diagramImage } from './guide-references';
 import { renderExperimentReport, type ExperimentReport } from './experiment-report';
@@ -19,6 +27,7 @@ export function renderMarkdown(
   diagramFiles?: Record<string, string>,
   experiments?: ExperimentReport,
 ): string {
+  const presentation = materialPresentation(materialType(project));
   const cite = (refs: SourceRef[] = []) =>
     refs
       .map((ref) => {
@@ -29,13 +38,13 @@ export function renderMarkdown(
   const lines = [
     `# ${text(project.title)}`,
     text(project.description),
-    `材料版本：${text(project.revision)}。关系来自静态提取或推断，不代表运行时调用轨迹。`,
+    `材料版本：${text(project.revision)}。${presentation.relationNote}`,
   ];
   if (diagramFiles) {
     for (const role of ['architecture', 'flow', 'mechanism'] as const) {
       const diagrams = project.diagrams.filter((d) => d.role === role);
       if (!diagrams.length) continue;
-      lines.push(`## ${roleLabels[role]}`);
+      lines.push(`## ${presentation.roles[role]}`);
       for (const diagram of diagrams) {
         lines.push(
           `### ${text(diagram.title)}`,
@@ -43,7 +52,7 @@ export function renderMarkdown(
           diagramImage(diagram.title, diagramFiles[diagram.id]),
           `**读图结论：${text(diagram.conclusion)}**`,
           text(diagram.explanation),
-          `证据类型：${evidenceLabels[diagram.evidence]}。依据：${
+          `证据类型：${presentation.evidence[diagram.evidence]}。依据：${
             cite(diagram.sourceRefs) ||
             diagram.sourceIds
               .map((id) => {
@@ -51,7 +60,7 @@ export function renderMarkdown(
                 return `${text(source.path)}:${source.startLine}`;
               })
               .join('；') ||
-            '通用讲解，未关联项目来源'
+            presentation.noSource
           }。`,
         );
         for (const [i, step] of (diagram.steps ?? []).entries())
@@ -80,7 +89,7 @@ export function renderMarkdown(
         `${index + 1}. **${text(step.title)}**：${text(step.description)}${step.languageLesson ? `\n\n   关联知识：${text(step.languageLesson)}` : ''}${step.sourceRefs?.length ? `\n\n   依据：${cite(step.sourceRefs)}` : ''}`,
         ...(step.learning
           ? [
-              `视角：${step.learning.view}；受众：${step.learning.audience}。问题：${text(step.learning.question)}`,
+              `视角：${viewLabels[step.learning.view]}；受众：${audienceLabels[step.learning.audience]}。问题：${text(step.learning.question)}`,
               `看图：${step.learning.diagramIds.map((id) => text(project.diagrams.find((d) => d.id === id)!.title)).join('、')}；前置：${text(step.learning.prerequisites.join('、') || '无')}`,
               `例子：${text(step.learning.example)}`,
               `完成判断：${text(step.learning.checkpoint)}`,
@@ -100,7 +109,12 @@ export function renderMarkdown(
       edges.push(
         `| ${cell(edge.source)} | ${cell(edge.kind)} | ${cell(edge.target)} | ${edgeEvidenceLabels[edge.evidence]} |`,
       );
-    lines.push('## 项目结构', nodes.join('\n'), '## 静态关系', edges.join('\n'));
+    lines.push(
+      materialType(project) === 'code' ? '## 项目结构' : '## 材料结构',
+      nodes.join('\n'),
+      '## 关系索引',
+      edges.join('\n'),
+    );
   }
   if (!project.concepts.length)
     lines.push('## 知识点', '当前材料仅有结构；需要由当前 Agent 依据来源补充讲解与迁移题。');
@@ -121,20 +135,20 @@ export function renderMarkdown(
       );
     if (concept.mechanism) {
       const m = concept.mechanism;
-      lines.push('### 项目机制与反例', text(m.problem));
+      lines.push(`### ${presentation.mechanismTitle}`, text(m.problem));
       for (const claim of m.claims)
         lines.push(
-          `- ${text(claim.id)}（${claim.basis}）：${text(claim.statement)}。依据：${cite(claim.sourceRefs)}。边界：${text(claim.limitation)}`,
+          `- ${text(claim.id)}（${basisLabels[claim.basis]}）：${text(claim.statement)}。依据：${cite(claim.sourceRefs)}。边界：${text(claim.limitation)}`,
         );
       lines.push(
         `改变条件：${text(m.counterexample.condition)}。预测：${text(m.counterexample.prediction)}。原因：${text(m.counterexample.reason)}`,
-        `验证方法：${m.validation.method}。结果：${text(m.validation.result)}。限制：${text(m.validation.limitation)}`,
+        `验证方法：${validationLabels[m.validation.method]}。结果：${text(m.validation.result)}。限制：${text(m.validation.limitation)}`,
         `迁移任务：${text(m.transferQuestionIds.join('、'))}。此处提供题目，不代表已有真实学习评估。`,
       );
     }
     for (const question of concept.questions) {
       lines.push(
-        `### 迁移题：${text(question.prompt)}`,
+        `### ${questionLabel(question.kind)}：${text(question.prompt)}`,
         ...question.options.map((option, index) => `${index + 1}. ${text(option)}`),
         `参考答案：${question.answer + 1}。${text(question.explanation)}`,
       );
@@ -150,7 +164,7 @@ export function renderMarkdown(
   }
   if (experiments?.comparisons.length) lines.push(renderExperimentReport(experiments));
   if (project.sources.length) {
-    if (diagramFiles) lines.push('<details>\n<summary>展开源码索引与内容指纹</summary>\n');
+    if (diagramFiles) lines.push(`<details>\n<summary>展开${presentation.sourceTitle}</summary>\n`);
     const sources = ['| 来源 ID | 相对路径 | 起始行 | SHA256 |', '| --- | --- | --- | --- |'];
     for (const source of project.sources)
       sources.push(
@@ -159,7 +173,10 @@ export function renderMarkdown(
     lines.push('## 来源快照', sources.join('\n'));
     for (const source of project.sources)
       if (source.content)
-        lines.push(`### 源码：${text(source.path)}`, code(source.content, source.language));
+        lines.push(
+          `### ${materialType(project) === 'code' ? '源码' : '原始材料'}：${text(source.path)}`,
+          code(source.content, source.language),
+        );
     if (diagramFiles) lines.push('</details>');
   }
   if (project.warnings.length)

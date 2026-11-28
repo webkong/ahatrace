@@ -1,10 +1,19 @@
 import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
 import { mkdtemp, mkdir, cp, readFile, writeFile, access, stat } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
+import { npmCommand } from './prepare-release.mjs';
+const { values, tokens } = parseArgs({
+  options: { archive: { type: 'string' }, 'require-browser': { type: 'boolean' } },
+  tokens: true,
+});
+if (tokens.filter((token) => token.kind === 'option' && token.name === 'archive').length > 1)
+  throw new Error('--archive 只能指定一次');
+if (values.archive !== undefined && !values.archive.trim())
+  throw new Error('--archive 需要有效路径');
 const exec = promisify(execFile),
   root = fileURLToPath(new URL('..', import.meta.url));
 const verification = path.join(root, '.local/verification');
@@ -17,11 +26,21 @@ await mkdir(target, { recursive: true });
 const env = { ...process.env };
 for (const key of Object.keys(env)) if (/^(AHATRACE|WANXING)_/.test(key)) delete env[key];
 const steps = [];
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const npmEntry = await npmCommand(env);
 async function run(file, args, cwd = target, expected = 0) {
   let r;
   try {
+    const command = file === npm ? npmEntry.file : file;
+    const commandArgs = file === npm ? [...npmEntry.prefix, ...args] : args;
     r = {
-      ...(await exec(file, args, { cwd, env, timeout: 60000, maxBuffer: 4 * 1024 * 1024 })),
+      ...(await exec(command, commandArgs, {
+        cwd,
+        env,
+        timeout: 60000,
+        maxBuffer: 4 * 1024 * 1024,
+        windowsHide: true,
+      })),
       code: 0,
     };
   } catch (e) {
@@ -39,25 +58,37 @@ async function run(file, args, cwd = target, expected = 0) {
   );
   return String(r.stdout ?? '');
 }
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const packed = JSON.parse(
-  await run(npm, [
-    'pack',
-    path.join(root, 'dist-release/package'),
-    '--offline',
-    '--ignore-scripts',
-    '--json',
-    '--pack-destination',
-    work,
-  ]),
-);
-const archive = path.join(work, packed[0].filename);
+let archive;
+if (values.archive !== undefined) archive = path.resolve(values.archive);
+else {
+  const packed = JSON.parse(
+    await run(npm, [
+      'pack',
+      path.join(root, 'dist-release/package'),
+      '--offline',
+      '--ignore-scripts',
+      '--json',
+      '--pack-destination',
+      work,
+    ]),
+  );
+  archive = path.join(work, packed[0].filename);
+}
+assert.equal((await stat(archive)).isFile(), true, '发行归档必须是普通文件');
+const archiveBytes = await readFile(archive);
+const archiveHash = createHash('sha256').update(archiveBytes).digest('hex');
+const expectedArchiveHash = process.env.AHATRACE_EXPECTED_ARCHIVE_SHA;
+if (expectedArchiveHash !== undefined) {
+  assert.match(expectedArchiveHash, /^[a-f0-9]{64}$/, '候选归档 SHA256 格式无效');
+  assert.equal(archiveHash, expectedArchiveHash, '安装归档不是工作流原始候选');
+}
 await run(npm, [
   'install',
   '--prefix',
   installed,
   '--offline',
   '--ignore-scripts',
+  '--omit=optional',
   '--no-audit',
   '--no-fund',
   archive,
@@ -79,12 +110,22 @@ await cli(['install-skill', '--target', skills]);
 const runner = path.join(skills, 'ahatrace/scripts/ahatrace.mjs');
 const doctor = JSON.parse(await run(process.execPath, [runner, 'doctor']));
 assert.equal(doctor.runtime, 'compiled');
-await cp(path.join(root, 'examples/cache-service'), path.join(target, 'src'), { recursive: true });
+assert.equal(doctor.ready, true);
+assert.equal(doctor.capabilities.core.status, 'available');
+assert.equal(doctor.capabilities.graphify.status, 'not-checked');
+await cp(path.join(pkg, 'examples/cache-service'), path.join(target, 'src'), { recursive: true });
 await cp(
-  path.join(root, 'examples/learning-project.ahatrace.json'),
+  path.join(pkg, 'examples/learning-project.ahatrace.json'),
   path.join(target, 'visual.json'),
 );
+await cp(path.join(pkg, 'examples/function-entry'), path.join(target, 'function-entry'), {
+  recursive: true,
+});
+await cp(path.join(pkg, 'examples/imports/graphify.json'), path.join(target, 'graphify.json'));
 await cli(['scan', 'src', '--cache', 'cache', '-o', 'scan.json']);
+await cli(['scan', 'function-entry', '-o', 'function-entry.json']);
+await cli(['verify-sources', 'function-entry.json', '--repo-root', 'function-entry']);
+await cli(['import', 'graphify.json', '-o', 'imported-graphify.json']);
 await cli(['search', 'scan.json', '--query', 'loadSingleflight', '-o', 'search.json']);
 await cli([
   'context',
@@ -102,6 +143,28 @@ assert.deepEqual(
 );
 await cli(['guide', 'visual.json', '--repo-root', 'src', '-o', 'guide']);
 await cli(['check', 'guide']);
+const reviewDraft = JSON.parse(await cli(['review-template', 'guide']));
+assert.equal(reviewDraft.reviewer.actor, null);
+reviewDraft.reviewer = { id: 'release-test-fixture', actor: 'agent' };
+reviewDraft.reviewedAt = new Date().toISOString();
+reviewDraft.limitation =
+  'Synthetic acceptance fixture, not an actual visual review or learning observation';
+for (const diagram of reviewDraft.diagrams)
+  for (const [name, check] of Object.entries(diagram.checks)) {
+    check.result = 'passed';
+    check.evidence = 'Synthetic contract fixture: ' + diagram.id + ' ' + name;
+  }
+await writeFile(path.join(target, 'review.json'), JSON.stringify(reviewDraft));
+await cli(['review', 'guide', '--draft', 'review.json', '-o', 'reviewed']);
+const reviewed = JSON.parse(await cli(['check', 'reviewed']));
+assert.equal(reviewed.reviewer.actor, 'agent');
+assert.equal(reviewed.visualReview, 'passed');
+await cli(['review', 'guide', '--draft', 'review.json', '-o', 'reviewed'], 1);
+reviewDraft.diagrams[0].checks.mainPath.result = 'failed';
+await writeFile(path.join(target, 'bad-review.json'), JSON.stringify(reviewDraft));
+await cli(['review', 'guide', '--draft', 'bad-review.json', '-o', 'rejected-review'], 1);
+await assert.rejects(access(path.join(target, 'rejected-review')));
+
 assert.equal(
   JSON.parse(await readFile(path.join(target, 'guide/verification.json'))).stages.find(
     (s) => s.id === 'browser',
@@ -157,7 +220,7 @@ assert.equal(evaluated.humanParticipants, 0);
 await writeFile(path.join(target, 'fixture-answer.md'), 'changed\n');
 await cli(['score', 'visual.json', '--draft', 'pre.json', '--evidence-root', '.'], 1);
 let browser = 'skipped';
-if (process.argv.includes('--require-browser')) {
+if (values['require-browser']) {
   // Pack the already installed add-on and its exact dependencies. This exercises
   // real separate installation without relying on registry metadata in npm's cache.
   const addons = [];
@@ -197,16 +260,22 @@ try {
   if (e.code !== 'ENOENT') throw e;
 }
 assert.equal(networkAttempts, '');
+assert.equal(
+  createHash('sha256')
+    .update(await readFile(archive))
+    .digest('hex'),
+  archiveHash,
+  '安装验收期间发行归档发生变化',
+);
 await writeFile(
   path.join(work, 'verification.json'),
   JSON.stringify(
     {
       checkedAt: new Date().toISOString(),
       archive,
-      sha256: createHash('sha256')
-        .update(await readFile(archive))
-        .digest('hex'),
-      bytes: (await stat(archive)).size,
+      sha256: archiveHash,
+      expectedSha256: expectedArchiveHash ?? null,
+      bytes: archiveBytes.length,
       doctor,
       browser,
       networkAttempts: 0,

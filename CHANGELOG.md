@@ -2,8 +2,16 @@
 
 ## Unreleased
 
+No changes recorded yet.
+
+## [1.0.0] - Unreleased
+
 Initial public source preparation for AhaTrace（知因）:
 
+- Material types for code, documents and knowledge, with consistent labels across Markdown, SVG and HTML; the HTML reader retains authored tours, mechanism claims, counterexamples and practical tasks.
+- Optional, fingerprint-bound semantic and visual review records with per-diagram evidence and reviewer identity type; Agent self-review remains distinct from human or independent review.
+- `doctor` reports core runtime, HTML template, browser and optional engine readiness separately; readiness does not certify rendering or learning quality.
+- GitHub release preparation produces a versioned archive, SHA256 checksums, manifest and release notes; the release workflow gates a draft on checks and installation of the same archive on Linux, macOS and Windows. Public publication and npm publication are separate decisions.
 - Opt-in isolated local Graphify AST extraction for Python, Rust, C#, Go and Java, with syntax gates, language-domain isolation, explicit unresolved endpoints and bounded subprocesses.
 - Versioned JS/TS dependency-component caches and conservative Graphify language-domain rebuilds; current snapshots remove deleted/renamed entities without rewriting old explanations.
 - Explicit vocabulary expansion for cross-language questions, source-backed semantic tours and audience-specific illustrated guide paths.

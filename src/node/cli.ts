@@ -20,6 +20,7 @@ import {
 import { verifyAssessmentArtifacts } from './assessment';
 import { applyDiagrams } from '../core/diagrams';
 import { writeGuide, checkGuide } from './guide';
+import { reviewTemplate, reviewGuide } from './review';
 import { verifySources } from './evidence';
 import { buildReadingPlan } from '../core/reading-plan';
 import { renderMarkdown } from '../core/markdown';
@@ -73,6 +74,9 @@ const help = `AhaTrace（知因）— Skill 主入口，HTML 按需导出
                                   同样支持 concept/nodes；仅核验交付范围保留的来源
       --archify-root <安装目录>     显式采用 Archify 专用编译器生成 SVG；不自动安装
   check <图文包目录>               核对指纹、图文/范围一致性，复算已附教学模型报告
+  review-template <图文包目录> [-o review.json] 生成绑定成品指纹的待填复核表
+  review <图文包目录> --draft review.json -o <新目录>
+                                  记录逐图语义与视觉复核；Agent 自查与真人复核分别标识
   verify-sources <project.json> --repo-root <源码根目录>
                                   来源新鲜度与受影响对象；不执行项目
   impact <project.json> --repo-root <源码根目录>
@@ -199,6 +203,8 @@ async function main() {
       'audience',
     ],
     check: [],
+    'review-template': ['output'],
+    review: ['output', 'draft'],
     'verify-sources': ['output', 'repo-root'],
     impact: ['output', 'repo-root', 'include-callers', 'include-diff', 'limit'],
     plan: ['output', 'audience', 'question', 'background', 'query', 'nodes', 'limit'],
@@ -223,6 +229,7 @@ async function main() {
       'finalize',
       'export',
       'explain',
+      'review',
     ].includes(command) &&
     !values.output
   )
@@ -264,6 +271,25 @@ async function main() {
   }
   if (command === 'check') {
     console.log(JSON.stringify(await checkGuide(input), null, 2));
+    return;
+  }
+  if (command === 'review-template') {
+    await emit(await reviewTemplate(input));
+    return;
+  }
+  if (command === 'review') {
+    if (!values.draft) throw new Error('请用 --draft 提供实际逐图复核记录');
+    console.log(
+      JSON.stringify(
+        await reviewGuide(
+          input,
+          parseProjectJSON(await readFile(values.draft, 'utf8')),
+          values.output!,
+        ),
+        null,
+        2,
+      ),
+    );
     return;
   }
   const project = importProject(parseProjectJSON(await readFile(input, 'utf8')));

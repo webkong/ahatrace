@@ -1686,6 +1686,59 @@ h1 {
   grid-template-columns: 290px minmax(0, 1fr);
   min-height: 460px;
 }
+.tour-audience {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.tour-audience select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+}
+.semantic-learning,
+.mechanism-details,
+.practical-tasks {
+  margin-block: 24px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.semantic-learning > p,
+.mechanism-details > p,
+.practical-tasks > p {
+  margin-block: 12px;
+}
+.mechanism-details .explanation-block,
+.practical-tasks .explanation-block {
+  margin-block: 16px;
+}
+.learning-diagrams,
+.evidence-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.learning-diagrams button,
+.evidence-links button {
+  white-space: normal;
+  text-align: left;
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.practical-tasks summary {
+  cursor: pointer;
+  padding-block: 12px;
+}
 .tour-index {
   border-right: 1px solid var(--border);
   padding: 18px;
